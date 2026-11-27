@@ -1,0 +1,7 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Name=Coop Personal Browser
+Exec=brave-origin
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

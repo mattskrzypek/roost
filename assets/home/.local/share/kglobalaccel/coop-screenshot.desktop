@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coop Screenshot
+Exec=flameshot gui
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

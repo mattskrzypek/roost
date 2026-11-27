@@ -1,0 +1,137 @@
+{
+  "arch": {
+    "assets": {},
+    "flatpak": {},
+    "native": {
+      "qt6-tools": [
+        "qt6-tools"
+      ]
+    },
+    "same": [
+      "alacritty",
+      "awesome-terminal-fonts",
+      "blender",
+      "btop",
+      "curl",
+      "dolphin",
+      "fd",
+      "fish",
+      "flameshot",
+      "gimp",
+      "git",
+      "github-cli",
+      "jq",
+      "kitty",
+      "mangohud",
+      "noto-fonts",
+      "plasma-systemmonitor",
+      "python",
+      "ripgrep",
+      "rofi",
+      "starship",
+      "steam",
+      "ttf-jetbrains-mono-nerd",
+      "vlc",
+      "zoxide",
+      "zsh",
+      "zsh-autosuggestions",
+      "zsh-syntax-highlighting"
+    ]
+  },
+  "cachyos": {},
+  "debian": {
+    "assets": {
+      "ttf-jetbrains-mono-nerd": "nerd-font"
+    },
+    "flatpak": {
+      "steam": "com.valvesoftware.Steam",
+      "visual-studio-code-bin": "com.visualstudio.code"
+    },
+    "native": {
+      "fd": [
+        "fd-find"
+      ],
+      "github-cli": [
+        "gh"
+      ],
+      "noto-fonts": [
+        "fonts-noto-core"
+      ],
+      "python": [
+        "python3"
+      ],
+      "qt6-tools": [
+        "qdbus-qt6"
+      ]
+    },
+    "same": [
+      "alacritty",
+      "blender",
+      "btop",
+      "curl",
+      "dolphin",
+      "fish",
+      "flameshot",
+      "gimp",
+      "git",
+      "jq",
+      "kitty",
+      "mangohud",
+      "plasma-systemmonitor",
+      "ripgrep",
+      "rofi",
+      "starship",
+      "vlc",
+      "zoxide",
+      "zsh",
+      "zsh-autosuggestions",
+      "zsh-syntax-highlighting"
+    ]
+  },
+  "fedora": {
+    "assets": {
+      "starship": "starship",
+      "ttf-jetbrains-mono-nerd": "nerd-font"
+    },
+    "flatpak": {
+      "steam": "com.valvesoftware.Steam",
+      "visual-studio-code-bin": "com.visualstudio.code"
+    },
+    "native": {
+      "fd": [
+        "fd-find"
+      ],
+      "github-cli": [
+        "gh"
+      ],
+      "python": [
+        "python3"
+      ],
+      "qt6-tools": [
+        "qt6-qttools"
+      ]
+    },
+    "same": [
+      "alacritty",
+      "blender",
+      "btop",
+      "curl",
+      "dolphin",
+      "fish",
+      "flameshot",
+      "gimp",
+      "git",
+      "jq",
+      "kitty",
+      "mangohud",
+      "plasma-systemmonitor",
+      "ripgrep",
+      "rofi",
+      "vlc",
+      "zoxide",
+      "zsh",
+      "zsh-autosuggestions",
+      "zsh-syntax-highlighting"
+    ]
+  }
+}

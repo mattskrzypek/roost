@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "coop-quick-tile-gaps",
+    "Name": "Coop Quick Tile Gaps",
+    "Description": "15-pixel native quick-tile padding without shortcut changes",
+    "Version": "1.0",
+    "License": "MIT"
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js",
+  "KPackageStructure": "KWin/Script"
+}

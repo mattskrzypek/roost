@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coop App Launcher
+Exec=rofi -config "@HOME@/.config/coop-workstation/launcher.rasi" -show drun
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

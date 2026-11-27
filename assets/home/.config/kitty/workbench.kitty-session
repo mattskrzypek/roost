@@ -1,0 +1,9 @@
+new_tab Workbench
+cd ~/Projects
+layout splits
+launch
+launch --location=vsplit "@HOME@/.local/share/fresh-editor/fresh"
+focus
+new_tab Shell
+cd ~
+launch

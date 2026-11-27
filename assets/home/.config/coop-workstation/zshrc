@@ -1,0 +1,36 @@
+# Managed Coop shell configuration. Previous ~/.zshrc is saved by the configurator.
+export EDITOR=fresh
+export VISUAL=fresh
+export STARSHIP_CONFIG="$HOME/.config/coop-workstation/starship.toml"
+export COLORTERM=truecolor
+
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/coop-workstation/zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+mkdir -p "${HISTFILE:h}" "${XDG_CACHE_HOME:-$HOME/.cache}/coop-workstation"
+setopt APPEND_HISTORY HIST_IGNORE_DUPS HIST_SAVE_NO_DUPS SHARE_HISTORY
+
+# Familiar line editing, completion and subtle suggestions.
+bindkey -e
+autoload -Uz compinit
+compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/coop-workstation/zcompdump"
+zmodload zsh/complist
+zstyle ':completion:*' menu select
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#8EA0A0'
+source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh || return $?
+coop_starship_init="$(starship init zsh)" || return $?
+eval "$coop_starship_init" || return $?
+unset coop_starship_init
+source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh || return $?
+
+# Match command editing to the terminal and prompt palette.
+ZSH_HIGHLIGHT_STYLES[command]='fg=#70CA9C'
+ZSH_HIGHLIGHT_STYLES[builtin]='fg=#70CA9C'
+ZSH_HIGHLIGHT_STYLES[alias]='fg=#70CA9C'
+ZSH_HIGHLIGHT_STYLES[function]='fg=#70CA9C'
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#EB7070,underline'
+ZSH_HIGHLIGHT_STYLES[path]='fg=#5BD0BC,underline'
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#ECAF5E'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#ECAF5E'
+ZSH_HIGHLIGHT_STYLES[comment]='fg=#8EA0A0'
+zstyle ':completion:*' list-colors 'di=38;2;91;208;188' 'ln=38;2;189;148;208' 'ex=38;2;112;202;156'

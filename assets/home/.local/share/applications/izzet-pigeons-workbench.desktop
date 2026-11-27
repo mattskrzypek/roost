@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Kitty Workbench
+Comment=Open Fish and Fresh in a split Kitty window
+Exec=/usr/bin/kitty --session "@HOME@/.config/kitty/workbench.kitty-session"
+Icon=kitty
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;

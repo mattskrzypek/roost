@@ -1,0 +1,65 @@
+{
+  "core": {
+    "native": [
+      "kitty",
+      "fish",
+      "starship",
+      "zoxide",
+      "zsh",
+      "zsh-autosuggestions",
+      "zsh-syntax-highlighting",
+      "ttf-jetbrains-mono-nerd",
+      "rofi",
+      "qt6-tools",
+      "dolphin",
+      "plasma-systemmonitor",
+      "btop",
+      "git",
+      "curl",
+      "python"
+    ]
+  },
+  "everyday": {
+    "native": [
+      "flameshot",
+      "vlc"
+    ]
+  },
+  "development": {
+    "native": [
+      "github-cli",
+      "ripgrep",
+      "fd",
+      "jq"
+    ]
+  },
+  "gaming": {
+    "native": [
+      "steam",
+      "mangohud"
+    ]
+  },
+  "cad-fpv": {
+    "native": [
+      "blender"
+    ],
+    "flatpak": [
+      "org.expresslrs.ExpressLRSConfigurator"
+    ]
+  },
+  "appearance-extras": {
+    "native": [
+      "awesome-terminal-fonts",
+      "noto-fonts"
+    ]
+  },
+  "desktop-extras": {
+    "native": [
+      "alacritty",
+      "gimp"
+    ],
+    "aur": [
+      "visual-studio-code-bin"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=@THEME_NAME@ desktop setup
+Exec="@HOME@/.local/bin/cachyosdotfiles-first-login"
+OnlyShowIn=KDE;
+Terminal=false

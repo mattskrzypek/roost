@@ -1,0 +1,31 @@
+{
+  "name": "Izzet Pigeons",
+  "extends": "builtin://dark",
+  "editor": {
+    "bg": [11, 16, 32],
+    "fg": [226, 234, 246],
+    "cursor": [100, 172, 255],
+    "current_line_bg": [24, 37, 64],
+    "selection_bg": [41, 76, 120],
+    "line_number_fg": [132, 148, 175],
+    "line_number_bg": [11, 16, 32]
+  },
+  "ui": {
+    "menu_bg": [24, 37, 64],
+    "menu_fg": [226, 234, 246],
+    "tab_active_bg": [255, 105, 115],
+    "tab_active_fg": [11, 16, 32],
+    "tab_inactive_bg": [16, 24, 43],
+    "tab_inactive_fg": [164, 179, 202],
+    "status_bar_bg": [32, 56, 93],
+    "status_bar_fg": [226, 234, 246],
+    "split_separator_hover_fg": [100, 172, 255]
+  },
+  "syntax": {
+    "keyword": [255, 105, 115],
+    "function": [100, 172, 255],
+    "string": [161, 221, 182],
+    "comment": [132, 148, 175],
+    "type": [197, 185, 255]
+  }
+}

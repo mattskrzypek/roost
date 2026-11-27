@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coop System Monitor
+Exec=kitty -e btop
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

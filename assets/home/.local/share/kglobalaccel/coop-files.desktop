@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coop Files
+Exec=dolphin
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

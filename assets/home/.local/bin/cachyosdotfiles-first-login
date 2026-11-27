@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+state="$HOME/.local/state/cachyosdotfiles"
+config="$HOME/.config/cachyosdotfiles"
+mkdir -p "$state"
+exec >> "$state/first-login.log" 2>&1
+trap 'printf "Desktop setup failed at line %s (exit %s).\n" "$LINENO" "$?" >&2' ERR
+if [[ -f "$state/desktop-applied" ]] && cmp -s "$state/desktop-applied" "$config/desktop-revision"; then
+    exit 0
+fi
+for attempt in {1..25}; do
+    if @QDBUS@ org.kde.plasmashell /PlasmaShell >/dev/null; then
+        break
+    fi
+    [[ $attempt -lt 25 ]] || { echo 'Plasma did not start in time.' >&2; exit 1; }
+    sleep 1
+done
+if [[ $(kreadconfig6 --file kdeglobals --group General --key ColorScheme) != '@COLOR_SCHEME@' ]]; then
+    plasma-apply-colorscheme '@COLOR_SCHEME@'
+fi
+result=$(@QDBUS@ org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$config/panel.js")")
+printf '%s\n' "$result"
+[[ $result == *'@THEME_NAME@ desktop ready.'* ]]
+cp -- "$config/desktop-revision" "$state/desktop-applied"

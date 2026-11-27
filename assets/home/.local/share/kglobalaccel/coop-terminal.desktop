@@ -1,0 +1,6 @@
+[Desktop Entry]
+Exec=/usr/bin/kitty
+Name=Coop Terminal
+StartupNotify=false
+Type=Application
+X-KDE-GlobalAccel-CommandShortcut=true

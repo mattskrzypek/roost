@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coop Lock
+Exec=@QDBUS@ org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver.Lock
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

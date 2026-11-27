@@ -1,0 +1,65 @@
+configuration {
+    modi: "drun";
+    show-icons: false;
+    drun-display-format: "{name}";
+    display-drun: "›";
+    matching: "fuzzy";
+    sort: true;
+    terminal: "kitty";
+}
+@theme "/dev/null"
+* {
+    font: "JetBrainsMono Nerd Font Mono 10";
+    background-color: transparent;
+    text-color: #EDEEE0;
+    border-color: #263B43;
+}
+window {
+    width: 580px;
+    location: center;
+    anchor: center;
+    background-color: #0B1419F5;
+    border: 2px;
+    border-color: #5BD0BC;
+    border-radius: 0px;
+}
+mainbox {
+    children: [ inputbar, listview ];
+    padding: 18px;
+    spacing: 14px;
+}
+inputbar {
+    children: [ prompt, entry ];
+    padding: 8px 6px 16px;
+    spacing: 12px;
+    border: 0px 0px 1px;
+}
+prompt { text-color: #5BD0BC; }
+entry {
+    placeholder: "Search applications…";
+    placeholder-color: #8EA0A0;
+    cursor-color: #5BD0BC;
+}
+listview {
+    lines: 8;
+    columns: 1;
+    fixed-height: true;
+    scrollbar: false;
+    spacing: 3px;
+}
+element {
+    padding: 10px 12px;
+    border: 0px 0px 0px 2px;
+    border-color: transparent;
+}
+element normal.normal { background-color: transparent; text-color: #EDEEE0; }
+element alternate.normal { background-color: transparent; text-color: #EDEEE0; }
+element selected.normal {
+    background-color: #173B3B;
+    text-color: #5BD0BC;
+    border-color: #5BD0BC;
+}
+element-text { background-color: transparent; text-color: inherit; }
+element-text selected.normal { highlight: bold #ECAF5E; }
+message { padding: 8px; }
+textbox { text-color: #EB7070; }

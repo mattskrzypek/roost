@@ -1,0 +1,45 @@
+palette = "izzet"
+add_newline = false
+format = "$username$hostname$directory$git_branch$git_status$cmd_duration$line_break$character"
+
+[palettes.izzet]
+blue = "#64ACFF"
+red = "#FF6973"
+feather = "#E2EAF6"
+muted = "#A4B3CA"
+gold = "#F5C579"
+
+[username]
+show_always = false
+style_user = "bold feather"
+style_root = "bold red"
+format = "[$user@]($style)"
+
+[hostname]
+ssh_only = false
+style = "bold feather"
+format = "[✦](bold red) [$hostname]($style) "
+
+[directory]
+style = "bold blue"
+read_only_style = "gold"
+truncation_length = 3
+truncation_symbol = "…/"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+style = "red"
+format = "[ $branch]($style) "
+
+[git_status]
+style = "gold"
+format = "([$all_status$ahead_behind]($style) )"
+
+[cmd_duration]
+min_time = 2000
+style = "muted"
+format = "[$duration]($style)"
+
+[character]
+success_symbol = "[❯](bold blue)"
+error_symbol = "[❯](bold red)"

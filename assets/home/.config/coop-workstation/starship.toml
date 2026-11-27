@@ -1,0 +1,61 @@
+"$schema" = "https://starship.rs/config-schema.json"
+palette = "coop"
+add_newline = true
+format = "$username$hostname$directory$git_branch$git_status$git_state$python$nodejs$cmd_duration$line_break$character"
+
+[palettes.coop]
+teal = "#5BD0BC"
+amber = "#ECAF5E"
+text = "#EDEEE0"
+muted = "#8EA0A0"
+red = "#EB7070"
+green = "#70CA9C"
+
+[username]
+show_always = true
+style_user = "fg:text"
+style_root = "bold fg:red"
+format = "[$user]($style)"
+
+[hostname]
+ssh_only = false
+style = "fg:muted"
+format = "[@$hostname]($style) "
+
+[directory]
+style = "bold fg:teal"
+read_only_style = "fg:amber"
+truncation_length = 3
+truncation_symbol = "…/"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+style = "fg:amber"
+format = "[ $branch]($style) "
+
+[git_status]
+style = "fg:amber"
+format = "([$all_status$ahead_behind]($style) )"
+
+[git_state]
+style = "bold fg:amber"
+format = '[\($state( $progress_current/$progress_total)\)]($style) '
+
+[python]
+symbol = "py "
+style = "fg:green"
+format = "[${symbol}${virtualenv}]($style) "
+
+[nodejs]
+symbol = "node "
+style = "fg:green"
+format = "[$symbol($version)]($style) "
+
+[cmd_duration]
+min_time = 2000
+style = "fg:muted"
+format = "[$duration]($style) "
+
+[character]
+success_symbol = "[❯](bold fg:teal)"
+error_symbol = "[❯](bold fg:red)"

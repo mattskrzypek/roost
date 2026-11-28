@@ -6,6 +6,34 @@ import shutil
 import sys
 
 from common import LEGACY_STATES, STATE, migrate_state, require_offline, target
+from themes import THEMES
+
+
+def cleanup_switched_themes(home: Path, restored_existing: set[Path]) -> None:
+    roost_installed = (home / '.config/roost/panel.js').is_file()
+    active_theme: str | None = None
+    state_path = home / '.config/roost/theme-state.json'
+    if roost_installed and state_path.is_file():
+        raw = json.loads(state_path.read_text())
+        if isinstance(raw, dict) and isinstance(raw.get('theme'), str) and raw['theme'] in THEMES:
+            active_theme = raw['theme']
+    for theme_id, theme in THEMES.items():
+        if roost_installed and (active_theme is None or theme_id == active_theme):
+            continue
+        scheme = home / f'.local/share/color-schemes/{theme.scheme}.colors'
+        if scheme not in restored_existing:
+            scheme.unlink(missing_ok=True)
+        wallpaper_dir = home / f'.local/share/{theme_id}-pigeons'
+        if not any(path.is_relative_to(wallpaper_dir) for path in restored_existing):
+            shutil.rmtree(wallpaper_dir, ignore_errors=True)
+    if not roost_installed:
+        roost_share = home / '.local/share/roost'
+        if not any(path.is_relative_to(roost_share) for path in restored_existing):
+            shutil.rmtree(roost_share, ignore_errors=True)
+        try:
+            (home / '.config/roost').rmdir()
+        except OSError:
+            pass
 
 
 def restore(home: Path, backup: Path) -> None:
@@ -31,6 +59,7 @@ def restore(home: Path, backup: Path) -> None:
             shutil.copy2(saved, path)
         elif path.exists():
             path.unlink()
+    cleanup_switched_themes(home, {path for path, _, existed in paths if existed})
     print(f'Restored {len(paths)} managed paths from {backup}')
 
 

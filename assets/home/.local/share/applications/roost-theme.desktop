@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Roost Theme
+Comment=Switch wallpaper and Plasma, Kitty, Rofi, Fish, Starship, and Fresh colors live
+Exec="@HOME@/.local/bin/roost-theme" --gui
+Icon=preferences-desktop-color
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
+Keywords=theme;wallpaper;colors;palette;roost;

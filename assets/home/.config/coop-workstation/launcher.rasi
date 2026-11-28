@@ -11,16 +11,16 @@ configuration {
 * {
     font: "JetBrainsMono Nerd Font Mono 10";
     background-color: transparent;
-    text-color: #EDEEE0;
-    border-color: #263B43;
+    text-color: #E2EAF6;
+    border-color: #394867;
 }
 window {
     width: 580px;
     location: center;
     anchor: center;
-    background-color: #0B1419F5;
+    background-color: rgba(11, 16, 32, 96%);
     border: 2px;
-    border-color: #5BD0BC;
+    border-color: #64ACFF;
     border-radius: 0px;
 }
 mainbox {
@@ -34,11 +34,11 @@ inputbar {
     spacing: 12px;
     border: 0px 0px 1px;
 }
-prompt { text-color: #5BD0BC; }
+prompt { text-color: #64ACFF; }
 entry {
     placeholder: "Search applications…";
-    placeholder-color: #8EA0A0;
-    cursor-color: #5BD0BC;
+    placeholder-color: #A4B3CA;
+    cursor-color: #64ACFF;
 }
 listview {
     lines: 8;
@@ -52,14 +52,14 @@ element {
     border: 0px 0px 0px 2px;
     border-color: transparent;
 }
-element normal.normal { background-color: transparent; text-color: #EDEEE0; }
-element alternate.normal { background-color: transparent; text-color: #EDEEE0; }
+element normal.normal { background-color: transparent; text-color: #E2EAF6; }
+element alternate.normal { background-color: transparent; text-color: #E2EAF6; }
 element selected.normal {
-    background-color: #173B3B;
-    text-color: #5BD0BC;
-    border-color: #5BD0BC;
+    background-color: #182540;
+    text-color: #64ACFF;
+    border-color: #64ACFF;
 }
 element-text { background-color: transparent; text-color: inherit; }
-element-text selected.normal { highlight: bold #ECAF5E; }
+element-text selected.normal { highlight: bold #FF6973; }
 message { padding: 8px; }
-textbox { text-color: #EB7070; }
+textbox { text-color: #FF6973; }

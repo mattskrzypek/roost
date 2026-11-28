@@ -338,6 +338,30 @@ def check_wizard(home: Path) -> None:
         elevate.assert_called_once_with(command[1:])
         assert run.call_args.args[0] == command
         assert json.loads((pending_dir(home) / 'request.json').read_text())['backup'] == str(backup)
+
+    (home / '.config/roost').mkdir(parents=True, exist_ok=True)
+    (home / '.config/roost/panel.js').write_text('const wallpaper = "file:///tmp/.local/share/izzet-pigeons/";\nprint("Izzet Pigeons desktop ready.");\n')
+    with patch('gui.Path.home', return_value=home):
+        switcher = gui.Installer(Host('debian', 'debian', '13', 'debian'), None)
+        switcher.show()
+        intro_page = switcher.currentPage()
+        assert isinstance(intro_page, gui.IntroPage) and intro_page.switch_theme.isEnabled()
+        intro_page.switch_theme.setChecked(True)
+        switcher.next()
+        assert switcher.currentId() == gui.THEME and switcher.theme_only
+        theme_page = switcher.currentPage()
+        assert isinstance(theme_page, gui.ThemePage)
+        for row in range(theme_page.list.count()):
+            item = theme_page.list.item(row)
+            assert item is not None
+            if item.data(gui.Qt.ItemDataRole.UserRole) == 'temur':
+                theme_page.list.setCurrentRow(row)
+        switcher.next()
+        assert switcher.currentId() == gui.DONE
+        done_page = switcher.currentPage()
+        assert isinstance(done_page, gui.DonePage) and done_page.logout_button.isHidden()
+        assert json.loads((home / '.config/roost/theme-state.json').read_text())['theme'] == 'temur'
+        assert (home / '.local/share/temur-pigeons/wallpaper.png').is_file()
     app.processEvents()
 
 

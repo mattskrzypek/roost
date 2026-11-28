@@ -37,8 +37,18 @@ def main() -> None:
             editor = json.loads(files['.config/fresh/themes/izzet-pigeons.json'][0])
             assert editor['name'] == theme.name, theme_id
             assert editor['editor']['cursor'] == list(rgb(theme.accent)), theme_id
+            launcher = files['.config/coop-workstation/launcher.rasi'][0].decode()
+            r, g, b = rgb(theme.background)
+            assert f'background-color: rgba({r}, {g}, {b}, 96%);' in launcher, theme_id
+            assert f'border-color: #{theme.accent};' in launcher, theme_id
+            assert f'highlight: bold #{theme.highlight};' in launcher, theme_id
+            coop_prompt = tomllib.loads(files['.config/coop-workstation/starship.toml'][0].decode())['palettes']['coop']
+            assert coop_prompt['teal'] == f'#{theme.accent}', theme_id
+            zshrc = files['.config/coop-workstation/zshrc'][0].decode()
+            assert f'fg=#{theme.accent},underline' in zshrc, theme_id
             if theme.tertiary is not None:
                 assert prompt['gold'] == f'#{theme.tertiary}', theme_id
+                assert coop_prompt['amber'] == f'#{theme.tertiary}', theme_id
                 assert editor['syntax']['type'] == list(rgb(theme.tertiary)), theme_id
                 assert f'DecorationHover={",".join(map(str, rgb(theme.tertiary)))}\n' in scheme, theme_id
             for suffix in ('', '-portrait'):

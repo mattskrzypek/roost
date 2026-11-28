@@ -12,6 +12,7 @@ from plan import resolve
 from platforms import Host, qt_dbus, version
 from restore import restore
 from software import catalog, expand
+from theme_switch import current_theme, switch_theme
 from themes import THEMES, rgb
 from upstream import download_fresh
 
@@ -47,21 +48,37 @@ def check(fresh: Path, profile: str) -> None:
         assert f'fish_color_command {theme.accent}' in read(home, '.config/fish/izzet-pigeons.fish')
         assert f'blue = "#{theme.accent}"' in read(home, '.config/fish/izzet-pigeons.toml')
         assert f'"cursor": {list(rgb(theme.accent))}' in read(home, '.config/fresh/themes/izzet-pigeons.json')
+        assert f'border-color: #{theme.accent};' in read(home, '.config/coop-workstation/launcher.rasi')
+        assert f'teal = "#{theme.accent}"' in read(home, '.config/coop-workstation/starship.toml')
+        assert current_theme(home) == theme_id
         assert '@HOME@' not in read(home, '.config/kitty/workbench.kitty-session')
         assert (home / '.local/share/fresh-editor/fresh').stat().st_mode & 0o111
+        assert (home / '.local/bin/roost-theme').stat().st_mode & 0o111
         for file in (home / '.local/share/applications').glob('*.desktop'):
             subprocess.run(['desktop-file-validate', str(file)], check=True)
         first = read(home, '.config/kitty/kitty.conf')
         apply(home, profile, set(native), fresh, desktop, {}, theme_id)
         assert first == read(home, '.config/kitty/kitty.conf'), 'Repeated applies must be idempotent'
+        switch_theme(home, 'grixis', ROOT / 'assets')
+        assert current_theme(home) == 'grixis'
+        assert 'GrixisPigeons' in read(home, '.local/bin/roost-first-login')
+        assert 'border-color: #A6B1FF;' in read(home, '.config/coop-workstation/launcher.rasi')
+        assert (home / '.local/share/grixis-pigeons/wallpaper.png').is_file()
+        assert not (home / f'.local/share/{theme_id}-pigeons').exists()
+        switch_theme(home, theme_id, ROOT / 'assets')
+        assert not (home / '.local/share/grixis-pigeons').exists()
         switched = apply(home, profile, set(native), fresh, desktop, {}, 'sultai')
         assert 'SultaiPigeons' in read(home, '.local/bin/roost-first-login')
         restore(home, switched)
         assert theme.scheme in read(home, '.local/bin/roost-first-login')
         assert not (home / '.local/share/sultai-pigeons/wallpaper.png').exists()
+        switch_theme(home, 'grixis', ROOT / 'assets')
         restore(home, backup)
         assert source.read_text() == '[Compositing]\nSomeLocalValue=true\n'
         assert not (home / '.local/share/fresh-editor/fresh').exists()
+        assert not (home / '.local/share/grixis-pigeons').exists()
+        assert not (home / '.local/share/color-schemes/GrixisPigeons.colors').exists()
+        assert not (home / '.local/share/roost').exists()
 
 
 def check_migration(fresh: Path) -> None:

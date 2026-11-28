@@ -196,6 +196,18 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
     files['.local/share/fresh-editor/fresh'] = (fresh.read_bytes(), 0o755)
     files['.local/share/fresh-editor/install-receipt.toml'] = ((fresh.parent / 'install-receipt.toml').read_bytes(), 0o644)
     files['.local/share/fresh-editor/LICENSE'] = ((fresh.parent / 'LICENSE').read_bytes(), 0o644)
+    for script_name in ('themes.py', 'theme_switch.py'):
+        files[f'.local/share/roost/scripts/{script_name}'] = ((ROOT / 'scripts' / script_name).read_bytes(), 0o644)
+    for themed_rel in sorted(THEMED_FILES):
+        files[f'.local/share/roost/templates/{themed_rel}'] = ((ROOT / 'assets/home' / themed_rel).read_bytes(), 0o644)
+    theme_state = json.dumps({
+        'theme': theme_id,
+        'profile': profile,
+        'distro': desktop.distro,
+        'kitty': list(desktop.kitty),
+        'qdbus': desktop.qdbus,
+    }, indent=2) + '\n'
+    files['.config/roost/theme-state.json'] = (theme_state.encode(), 0o644)
     for relative, path in extras.items():
         files[relative] = (path.read_bytes(), 0o755 if relative.startswith('.local/bin/') else 0o644)
     revision = hashlib.sha256(files['.config/roost/panel.js'][0])

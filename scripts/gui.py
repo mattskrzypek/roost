@@ -25,6 +25,7 @@ from pending import HOOK, pending_dir, stage_restore
 from plan import Plan, mapping, resolve, source
 from platforms import Host, detect, qt_dbus, validate_host
 from software import App, catalog, expand
+from theme_switch import current_theme, resolve_wallpaper_source, switch_theme
 from themes import DEFAULT_THEME, THEMES
 
 INTRO, RESTORE, PROFILE, THEME, APPS, REVIEW, INSTALL, DONE = range(8)
@@ -47,9 +48,7 @@ def children(parent: QTreeWidgetItem) -> Iterator[QTreeWidgetItem]:
 
 
 def wallpaper(theme_id: str) -> Path:
-    if theme_id == DEFAULT_THEME:
-        return ROOT / 'assets/home/.local/share/izzet-pigeons/wallpaper.png'
-    return ROOT / 'assets/themes' / theme_id / 'wallpaper.png'
+    return resolve_wallpaper_source(Path.home(), theme_id, 'wallpaper.png', ROOT / 'assets')
 
 
 def backups(home: Path) -> list[Path]:
@@ -79,6 +78,7 @@ class Installer(QWizard):
         self.channels: dict[str, str] = {key: source(host, packages, key, app)[0] for key, app in self.apps.items()}
         self.profile = 'pc'
         self.theme = DEFAULT_THEME
+        self.theme_only = False
         self.fish = True
         self.selected: set[str] = set()
         self.setWindowTitle('Roost Installer')
@@ -124,19 +124,21 @@ class IntroPage(Page):
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.RichText)
         self.install = QRadioButton('Install or update the Roost desktop')
+        self.switch_theme = QRadioButton('Switch desktop theme now (applies immediately, no logout)')
         self.restore = QRadioButton('Restore settings from an earlier backup')
         self.install.setChecked(True)
-        for widget in (self.status, self.install, self.restore):
+        for widget in (self.status, self.install, self.switch_theme, self.restore):
             self.box.addWidget(widget)
         self.box.addStretch()
 
     def initializePage(self) -> None:
         wizard = self.wizard()
+        home = Path.home()
         lines = [f'<b>Detected:</b> {wizard.host.distribution} ({wizard.host.family})']
         if wizard.host_error:
             lines.append(f'<p style="color:#e05a5a"><b>This computer is not ready:</b> {wizard.host_error}</p>')
-        if (pending_dir(Path.home()) / 'request.json').is_file():
-            if (Path.home() / HOOK).is_file():
+        if (pending_dir(home) / 'request.json').is_file():
+            if (home / HOOK).is_file():
                 lines.append('<p><b>A change is already waiting for your next login.</b> Running the installer '
                              'again replaces it.</p>')
             else:
@@ -145,16 +147,29 @@ class IntroPage(Page):
         lines.append('<p>You will be asked for your password once. Packages install now, and your desktop settings '
                      'apply the next time you log in. Every changed settings file is backed up first.</p>')
         self.status.setText(''.join(lines))
-        self.restore.setEnabled(bool(backups(Path.home())))
+        self.switch_theme.setEnabled((home / '.config/roost/panel.js').is_file())
+        self.restore.setEnabled(bool(backups(home)))
         self.install.setEnabled(wizard.host_error is None)
         if wizard.host_error:
-            self.restore.setChecked(self.restore.isEnabled())
+            if self.switch_theme.isEnabled():
+                self.switch_theme.setChecked(True)
+            else:
+                self.restore.setChecked(self.restore.isEnabled())
 
     def isComplete(self) -> bool:
-        return (self.install.isChecked() and self.install.isEnabled()) or (self.restore.isChecked() and self.restore.isEnabled())
+        return any(button.isChecked() and button.isEnabled()
+                   for button in (self.install, self.switch_theme, self.restore))
+
+    def validatePage(self) -> bool:
+        self.wizard().theme_only = self.switch_theme.isChecked()
+        return True
 
     def nextId(self) -> int:
-        return RESTORE if self.restore.isChecked() else PROFILE
+        if self.restore.isChecked():
+            return RESTORE
+        if self.switch_theme.isChecked():
+            return THEME
+        return PROFILE
 
 
 class RestorePage(Page):
@@ -256,7 +271,7 @@ class ProfilePage(Page):
 
 class ThemePage(Page):
     def __init__(self) -> None:
-        super().__init__('Theme', 'Each theme sets the wallpaper and the Plasma, Kitty, Fish, Starship and Fresh colours.')
+        super().__init__('Theme', 'Each theme sets the wallpaper and the Plasma, Kitty, Rofi, Fish, Starship and Fresh colours.')
         self.list = QListWidget()
         self.list.setViewMode(QListWidget.ViewMode.IconMode)
         self.list.setIconSize(QSize(192, 108))
@@ -277,7 +292,12 @@ class ThemePage(Page):
     def load_thumbnails(self) -> None:
         for row in range(self.list.count()):
             item = self.list.item(row)
-            reader = QImageReader(str(wallpaper(item.data(Qt.ItemDataRole.UserRole))))
+            assert item is not None
+            try:
+                path = wallpaper(item.data(Qt.ItemDataRole.UserRole))
+            except FileNotFoundError:
+                continue
+            reader = QImageReader(str(path))
             size = reader.size()
             if size.isValid():
                 reader.setScaledSize(size.scaled(QSize(192, 108), Qt.AspectRatioMode.KeepAspectRatio))
@@ -287,17 +307,34 @@ class ThemePage(Page):
             QApplication.processEvents()
 
     def initializePage(self) -> None:
-        theme_id = self.wizard().theme
+        wizard = self.wizard()
+        if wizard.theme_only:
+            wizard.theme = current_theme(Path.home())
+        theme_id = wizard.theme
         for row in range(self.list.count()):
-            if self.list.item(row).data(Qt.ItemDataRole.UserRole) == theme_id:
+            item = self.list.item(row)
+            assert item is not None
+            if item.data(Qt.ItemDataRole.UserRole) == theme_id:
                 self.list.setCurrentRow(row)
         if not self.loaded:
             self.loaded = True
             QTimer.singleShot(0, self.load_thumbnails)
 
     def validatePage(self) -> bool:
-        self.wizard().theme = self.list.currentItem().data(Qt.ItemDataRole.UserRole)
+        item = self.list.currentItem()
+        assert item is not None
+        theme_id = item.data(Qt.ItemDataRole.UserRole)
+        self.wizard().theme = theme_id
+        if self.wizard().theme_only:
+            try:
+                switch_theme(Path.home(), theme_id, ROOT / 'assets')
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(self, 'Roost Theme', str(error))
+                return False
         return True
+
+    def nextId(self) -> int:
+        return DONE if self.wizard().theme_only else APPS
 
 
 class AppsPage(Page):
@@ -527,14 +564,33 @@ class InstallPage(Page):
 class DonePage(Page):
     def __init__(self) -> None:
         super().__init__('Log out to finish', 'Your settings apply the next time you log in, before the panel starts.')
-        text = QLabel('After you log back in, a message confirms the result. If the panel looks unfinished, the '
-                      f'details are in ~/{STATE}/first-login.log and ~/{STATE}/pending-apply.log.')
-        text.setWordWrap(True)
-        button = QPushButton('Log out now…')
-        button.clicked.connect(log_out)
-        self.box.addWidget(text)
-        self.box.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.logout_button = QPushButton('Log out now…')
+        self.logout_button.clicked.connect(log_out)
+        self.box.addWidget(self.message)
+        self.box.addWidget(self.logout_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.box.addStretch()
+
+    def initializePage(self) -> None:
+        wizard = self.wizard()
+        if wizard.theme_only:
+            self.setTitle('Theme applied')
+            self.setSubTitle(f'{THEMES[wizard.theme].name} is now active across your desktop.')
+            self.message.setText(
+                'Your wallpaper and Plasma, Kitty, Rofi, Fish, Starship, and Fresh colors have been updated '
+                'immediately—no logout required. You can also launch "Roost Theme" or run `roost-theme <faction>` '
+                'at any time.'
+            )
+            self.logout_button.hide()
+        else:
+            self.setTitle('Log out to finish')
+            self.setSubTitle('Your settings apply the next time you log in, before the panel starts.')
+            self.message.setText(
+                'After you log back in, a message confirms the result. If the panel looks unfinished, the '
+                f'details are in ~/{STATE}/first-login.log and ~/{STATE}/pending-apply.log.'
+            )
+            self.logout_button.show()
 
 
 def main() -> None:

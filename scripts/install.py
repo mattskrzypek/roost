@@ -14,6 +14,7 @@ from configure import Desktop, ROOT, apply
 from plan import mapping, resolve, source
 from platforms import DISTRIBUTIONS, Host, detect, install_native, preview_fedora, qt_dbus, validate_host, version
 from software import catalog, checklist, expand, validate
+from theme_switch import install_wallpapers
 from themes import DEFAULT_THEME, THEMES
 from upstream import download_extras, download_fresh
 
@@ -138,6 +139,7 @@ def main() -> None:
         print('Backing up settings and applying the desktop profile…', flush=True)
         desktop = Desktop(host.package_distribution, kwin, version('kitty'), qt_dbus())
         backup = apply(Path.home(), profile, set(plan.native) | set(plan.flatpaks) | set(plan.aur), fresh, desktop, extras, theme_id)
+        install_wallpapers(Path.home(), ROOT)
     if not args.keep_login_shell:
         account = pwd.getpwuid(os.getuid())
         (backup / 'login-shell').write_text(account.pw_shell + '\n')

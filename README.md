@@ -1,6 +1,6 @@
 # Roost
 
-A reproducible KDE Plasma workstation installer with 20 illustrated pigeon themes, paired landscape and portrait wallpapers, coordinated palettes for Plasma, Kitty, Fish, Starship, and Fresh, and both graphical and terminal installers.
+A reproducible KDE Plasma workstation installer with 20 illustrated pigeon themes, paired landscape and portrait wallpapers, coordinated palettes for Plasma, Kitty, Rofi, Fish, Zsh, Starship, and Fresh, an instant live theme switcher, and both graphical and terminal installers.
 
 ![Animated walkthrough of the Roost graphical installer showing distro detection, device profiles, the 20-theme gallery, live application filtering, and resolved package plan review](assets/roost-installer.gif)
 
@@ -24,7 +24,14 @@ flowchart LR
 
 ## Themes
 
-Every theme pairs custom landscape (`16:9`) and portrait (`1080×1920`) artwork with matching color schemes across KDE Plasma, Kitty, Fish, Starship, and Fresh. Full-size wallpapers live in [assets/themes](assets/themes) and [assets/home/.local/share/izzet-pigeons](assets/home/.local/share/izzet-pigeons).
+Every theme pairs custom landscape (`16:9`) and portrait (`1080×1920`) artwork with matching color schemes across KDE Plasma, Kitty, Rofi (`Meta+Space`), Fish, Zsh, Starship, and Fresh. Full-size wallpapers live in [assets/themes](assets/themes) and [assets/home/.local/share/izzet-pigeons](assets/home/.local/share/izzet-pigeons).
+
+Once installed, switch themes live at any time—without re-running package checks or logging out—by opening **`Roost Theme`** from your application launcher, choosing **Switch desktop theme now** in **`Roost Installer`**, or running:
+
+```sh
+roost-theme --list
+roost-theme grixis
+```
 
 ![Ten two-color pigeon themes from Ravnica](assets/themes/ravnica-gallery.png)
 
@@ -72,7 +79,7 @@ Earlier installations created under `~/.local/state/cachyosdotfiles` or `~/.loca
 ## Validation
 
 ```sh
-shellcheck install.sh restore.sh tests/plasma-smoke.sh assets/home/.local/bin/roost-first-login
+shellcheck install.sh restore.sh tests/plasma-smoke.sh assets/home/.local/bin/roost-first-login assets/home/.local/bin/roost-theme
 pyright
 python -B tests/software-smoke.py
 python -B tests/tui-smoke.py

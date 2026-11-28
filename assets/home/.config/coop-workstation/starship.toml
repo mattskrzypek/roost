@@ -4,12 +4,12 @@ add_newline = true
 format = "$username$hostname$directory$git_branch$git_status$git_state$python$nodejs$cmd_duration$line_break$character"
 
 [palettes.coop]
-teal = "#5BD0BC"
-amber = "#ECAF5E"
-text = "#EDEEE0"
-muted = "#8EA0A0"
-red = "#EB7070"
-green = "#70CA9C"
+teal = "#64ACFF"
+amber = "#F5C579"
+text = "#E2EAF6"
+muted = "#A4B3CA"
+red = "#FF6973"
+green = "#A1DDB6"
 
 [username]
 show_always = true

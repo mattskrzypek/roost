@@ -47,5 +47,16 @@ timeout 50s dbus-run-session -- bash -eu -c '
     task_count=$(wc -l < "$HOME/.local/state/roost/first-login.log")
     "$HOME/.local/bin/roost-first-login"
     [[ $(wc -l < "$HOME/.local/state/roost/first-login.log") -eq $task_count ]]
+    "$HOME/.local/bin/roost-theme" grixis --assets-root "$4/assets"
+    [[ $(kreadconfig6 --file kdeglobals --group General --key ColorScheme) == "GrixisPigeons" ]]
+    if command -v rofi >/dev/null; then
+        rofi -config "$HOME/.config/coop-workstation/launcher.rasi" -dump-theme >/dev/null
+    fi
+    switched_image=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '\''const d=desktopForScreen(0); d.currentConfigGroup=["Wallpaper","org.kde.image","General"]; print(d.readConfig("Image"));'\'')
+    expected_crop=wallpaper.png
+    [[ $1 == pc ]] && expected_crop=wallpaper-portrait.png
+    [[ $switched_image == *"/grixis-pigeons/$expected_crop" ]]
+    "$HOME/.local/bin/roost-first-login"
+    [[ $(wc -l < "$HOME/.local/state/roost/first-login.log") -eq $task_count ]]
 ' test "$profile" "$theme" "$has_private" "$repo_dir"
 printf 'PASS: %s real isolated Plasma first login and repeat run. Logs: %s\n' "$profile" "$task_home"

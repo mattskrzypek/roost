@@ -19,6 +19,7 @@ from pending import Request, stage
 from plan import Plan, resolve
 from platforms import Host, detect, qt_dbus, validate_host, version
 from software import App, catalog, validate
+from theme_switch import install_wallpapers
 from themes import THEMES
 from upstream import download_extras, download_fresh
 
@@ -100,6 +101,7 @@ def main() -> None:
             'extras': {relative: path.relative_to(directory).as_posix() for relative, path in extras.items()},
         }
         stage(Path.home(), request, directory, ROOT)
+        install_wallpapers(Path.home(), ROOT)
     step('Done')
 
 

@@ -1,4 +1,4 @@
-"""Faction colors shared by the Plasma, Kitty, Fish, Starship and Fresh templates."""
+"""Faction colors shared by the Plasma, Kitty, Rofi, Fish, Zsh, Starship, and Fresh templates."""
 import re
 from typing import NamedTuple
 
@@ -44,6 +44,9 @@ THEMES = {
     'temur': Theme('Temur', 'Green / Blue / Red', '111F24', '8ED6AD', 'A2CDFF', 'F7A88B'),
 }
 THEMED_FILES = frozenset({
+    '.config/coop-workstation/launcher.rasi',
+    '.config/coop-workstation/starship.toml',
+    '.config/coop-workstation/zshrc',
     '.config/kitty/izzet-pigeons.conf',
     '.config/fish/izzet-pigeons.fish',
     '.config/fish/izzet-pigeons.toml',

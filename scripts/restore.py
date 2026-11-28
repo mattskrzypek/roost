@@ -4,11 +4,12 @@ import os
 from pathlib import Path
 import shutil
 import sys
-from common import LEGACY_STATE, migrate_state, require_offline, target
+
+from common import LEGACY_STATES, STATE, migrate_state, require_offline, target
 
 
 def restore(home: Path, backup: Path) -> None:
-    base = (home / '.local/state/pigeondotfiles/backups').resolve()
+    base = (home / STATE / 'backups').resolve()
     if backup.is_symlink() or backup.resolve().parent != base:
         raise ValueError(f'Expected a backup directly under {base}: {backup}')
     entries = json.loads((backup / 'manifest.json').read_text())
@@ -42,9 +43,11 @@ def main() -> None:
     home = Path.home()
     migrate_state(home)
     backup = Path(sys.argv[1]).absolute()
-    legacy = home / LEGACY_STATE
-    if backup.is_relative_to(legacy):  # a backup path printed before the rename
-        backup = home / '.local/state/pigeondotfiles' / backup.relative_to(legacy)
+    for legacy_state in LEGACY_STATES:
+        legacy = home / legacy_state
+        if backup.is_relative_to(legacy):
+            backup = home / STATE / backup.relative_to(legacy)
+            break
     restore(home, backup)
 
 

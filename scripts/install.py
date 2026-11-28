@@ -121,7 +121,7 @@ def main() -> None:
     if not args.yes and input('Apply this plan? [y/N] ').strip().lower() != 'y':
         raise SystemExit('No changes made.')
     print('Preparing verified downloads…', flush=True)
-    with TemporaryDirectory(prefix='pigeondotfiles-') as temp:
+    with TemporaryDirectory(prefix='roost-') as temp:
         directory = Path(temp)
         fresh = download_fresh(ROOT, directory)
         extras = download_extras(ROOT, directory, plan.assets)

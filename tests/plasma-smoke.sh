@@ -6,7 +6,9 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 profile=${1:?Pass pc or thinkpad}
 fresh=${2:?Pass the path to the extracted Fresh binary}
 theme=${3:-izzet}
-task_home=$(mktemp -d "/tmp/pigeondotfiles-$profile-XXXXXX")
+has_private=0
+[[ -d "$repo_dir/private/manifests" ]] && has_private=1
+task_home=$(mktemp -d "/tmp/roost-$profile-XXXXXX")
 printf 'Isolated Plasma test home: %s\n' "$task_home"
 export HOME="$task_home"
 export XDG_CONFIG_HOME="$task_home/.config"
@@ -31,15 +33,19 @@ timeout 50s dbus-run-session -- bash -eu -c '
     [[ -S "$XDG_RUNTIME_DIR/izzet-test" ]]
     plasmashell >"$HOME/plasma.log" 2>&1 &
     plasma_pid=$!
-    "$HOME/.local/bin/pigeondotfiles-first-login"
+    "$HOME/.local/bin/roost-first-login"
     [[ $(kreadconfig6 --file kdeglobals --group General --key ColorScheme) == "${2^}Pigeons" ]]
     [[ $(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded coop-quick-tile-gaps) == true ]]
     task_desktop=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '\''const p=panels().find(x=>x.screen===0); const d=desktopForScreen(0); d.currentConfigGroup=["Wallpaper","org.kde.image","General"]; print(JSON.stringify({edge:p.location,height:p.height,floating:p.floating,widgets:p.widgets().map(x=>x.type),image:d.readConfig("Image"),desktopWidgets:d.widgets().map(x=>x.type)}));'\'')
-    python -c '\''import json,sys; state=json.loads(sys.argv[1]); assert state["edge"]=="top" and state["height"]==28 and state["floating"],state; assert state["image"].endswith("/" + sys.argv[3] + "-pigeons/" + ("wallpaper-portrait.png" if sys.argv[2]=="pc" else "wallpaper.png")),state; assert ("org.kde.plasma.digitalclock" in state["desktopWidgets"]) == (sys.argv[2]=="pc"),state; assert "org.kde.plasma.pager" in state["widgets"],state'\'' "$task_desktop" "$1" "$2"
+    python -c '\''import json,pathlib,sys; state=json.loads(sys.argv[1]); ov=pathlib.Path(sys.argv[4])/ "private/overlay.json"; extra=json.loads(ov.read_text()).get("pc_panel_widgets",[]) if ov.is_file() else []; assert state["edge"]=="top" and state["height"]==28 and state["floating"],state; assert state["image"].endswith("/" + sys.argv[3] + "-pigeons/" + ("wallpaper-portrait.png" if sys.argv[2]=="pc" else "wallpaper.png")),state; assert ("org.kde.plasma.digitalclock" in state["desktopWidgets"]) == (sys.argv[2]=="pc"),state; assert "org.kde.plasma.pager" in state["widgets"],state; assert all((w in state["widgets"]) == (sys.argv[2]=="pc") for w in extra),state'\'' "$task_desktop" "$1" "$2" "$4"
     terminal_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_terminal_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
     [[ $terminal_shortcut == *285212676* ]]
-    task_count=$(wc -l < "$HOME/.local/state/pigeondotfiles/first-login.log")
-    "$HOME/.local/bin/pigeondotfiles-first-login"
-    [[ $(wc -l < "$HOME/.local/state/pigeondotfiles/first-login.log") -eq $task_count ]]
-' test "$profile" "$theme"
+    if [[ $3 == 1 ]]; then
+        multi_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_browser_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
+        [[ $multi_shortcut =~ \[([0-9]+),\ ([0-9]+)\] ]]
+    fi
+    task_count=$(wc -l < "$HOME/.local/state/roost/first-login.log")
+    "$HOME/.local/bin/roost-first-login"
+    [[ $(wc -l < "$HOME/.local/state/roost/first-login.log") -eq $task_count ]]
+' test "$profile" "$theme" "$has_private" "$repo_dir"
 printf 'PASS: %s real isolated Plasma first login and repeat run. Logs: %s\n' "$profile" "$task_home"

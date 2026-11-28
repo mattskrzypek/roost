@@ -18,14 +18,15 @@ from collections.abc import Callable, Iterator
 from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import migrate_state, require_offline
+from common import STATE, migrate_state, require_offline
 from configure import Desktop, ROOT, apply
 from restore import restore
 from themes import DEFAULT_THEME, THEMES
 
-STATE = '.local/state/pigeondotfiles'
-HOOK = '.config/plasma-workspace/env/pigeondotfiles-apply.sh'
-REPORT = '.config/autostart/pigeondotfiles-apply-report.desktop'
+HOOK = '.config/plasma-workspace/env/roost-apply.sh'
+LEGACY_HOOK = '.config/plasma-workspace/env/pigeondotfiles-apply.sh'
+REPORT = '.config/autostart/roost-apply-report.desktop'
+LEGACY_REPORT = '.config/autostart/pigeondotfiles-apply-report.desktop'
 
 
 class Request(TypedDict):
@@ -47,9 +48,9 @@ def hook_text(home: Path) -> str:
     log = shlex.quote(str(home / STATE / 'pending-apply.log'))
     script = shlex.quote(str(pending_dir(home) / 'runtime/scripts/pending.py'))
     hook = shlex.quote(str(home / HOOK))
-    missing = shlex.quote('Skipped the queued desktop change: the staged installer no longer exists. Open Pigeon Installer again.')
+    missing = shlex.quote('Skipped the queued desktop change: the staged installer no longer exists. Open Roost Installer again.')
     # Sourced by Plasma's shared /bin/sh: the hook must leave stdout and the shell state alone.
-    return ('# Installed by the pigeondotfiles GUI installer. pending.py removes it after one run.\n'
+    return ('# Installed by the Roost GUI installer. pending.py removes it after one run.\n'
             f'if [ -f {request} ]; then\n'
             f'    if [ -f {script} ]; then\n'
             f'        /usr/bin/python3 -B {script} apply >>{log} 2>&1 </dev/null || true\n'
@@ -67,7 +68,7 @@ def report_entry(root: Path) -> str:
     for character in ('\\', '"', '`', '$'):
         quoted = quoted.replace(character, '\\' + character)
     script = quoted.replace('\\', '\\\\').replace('%', '%%')
-    return ('[Desktop Entry]\nType=Application\nName=Pigeon desktop setup result\n'
+    return ('[Desktop Entry]\nType=Application\nName=Roost desktop setup result\n'
             f'Exec=/usr/bin/python3 -B "{script}" report\n'
             'X-KDE-autostart-phase=2\n')
 
@@ -104,6 +105,7 @@ def publish(home: Path, request: dict[str, object], root: Path, fill: Callable[[
             building.rename(target)
             try:
                 new_hook.replace(hook)
+                (home / LEGACY_HOOK).unlink(missing_ok=True)
             except OSError:
                 target.rename(building)
                 raise
@@ -123,10 +125,18 @@ def stage(home: Path, request: Request, downloads: Path, root: Path) -> Path:
     """Copy verified downloads under the state directory and install the one-shot login hook."""
     if request['theme'] not in THEMES or request['profile'] not in ('pc', 'thinkpad'):
         raise ValueError(f'Invalid staged request: {request!r}')
+
     def fill(folder: Path) -> None:
-        assets = folder / 'runtime/assets'
+        runtime = folder / 'runtime'
+        assets = runtime / 'assets'
         shutil.copytree(downloads, folder / 'downloads', ignore=shutil.ignore_patterns('*.tar', '*.tar.*'))
         shutil.copytree(root / 'assets/home', assets / 'home', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        if (root / 'private/overlay.json').is_file():
+            (runtime / 'private').mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / 'private/overlay.json', runtime / 'private/overlay.json')
+        if (root / 'private/assets/home').is_dir():
+            shutil.copytree(root / 'private/assets/home', runtime / 'private/assets/home',
+                            ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         if request['theme'] != DEFAULT_THEME:
             theme = Path('themes') / request['theme']
             shutil.copytree(root / 'assets' / theme, assets / theme)
@@ -136,6 +146,7 @@ def stage(home: Path, request: Request, downloads: Path, root: Path) -> Path:
 
 def clear(home: Path) -> None:
     (home / HOOK).unlink(missing_ok=True)
+    (home / LEGACY_HOOK).unlink(missing_ok=True)
     shutil.rmtree(pending_dir(home), ignore_errors=True)
 
 
@@ -151,10 +162,10 @@ def staged_desktop(distro: str, values: object) -> Desktop:
     """Rebuild the Desktop probed during installation. The login hook must not start session programs."""
     def numbers(value: object) -> tuple[int, ...]:
         if not isinstance(value, list) or len(value) != 3 or any(type(part) is not int or part < 0 for part in value):
-            raise ValueError(f'Invalid staged version {value!r}. Open Pigeon Installer and install again.')
+            raise ValueError(f'Invalid staged version {value!r}. Open Roost Installer and install again.')
         return tuple(value)
     if not isinstance(values, dict) or not isinstance(values.get('qdbus'), str) or not values['qdbus'].startswith('/'):
-        raise ValueError('Missing staged desktop versions. Open Pigeon Installer and install again.')
+        raise ValueError('Missing staged desktop versions. Open Roost Installer and install again.')
     return Desktop(distro, numbers(values.get('kwin')), numbers(values.get('kitty')), values['qdbus'])
 
 
@@ -166,6 +177,7 @@ def apply_pending(home: Path) -> dict[str, object]:
 
 def _apply_pending(home: Path) -> dict[str, object]:
     (home / HOOK).unlink(missing_ok=True)
+    (home / LEGACY_HOOK).unlink(missing_ok=True)
     folder = pending_dir(home)
     result = home / STATE / 'pending-result.json'
     runtime = folder / 'runtime'
@@ -190,6 +202,7 @@ def _apply_pending(home: Path) -> dict[str, object]:
             if report_root == runtime:
                 shutil.rmtree(downloads)
                 shutil.rmtree(runtime / 'assets')
+                shutil.rmtree(runtime / 'private', ignore_errors=True)
         if report_root == runtime:
             (folder / 'request.json').unlink()
         else:
@@ -214,7 +227,7 @@ def notify(summary: str, body: str) -> None:
         return
     subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.freedesktop.Notifications',
                     '--object-path', '/org/freedesktop/Notifications', '--method', 'org.freedesktop.Notifications.Notify',
-                    'Pigeon Installer', '0', 'system-software-install', summary, body, '[]', '{}', '0'],
+                    'Roost Installer', '0', 'system-software-install', summary, body, '[]', '{}', '0'],
                    check=False, capture_output=True, timeout=10)
 
 
@@ -222,6 +235,7 @@ def report(home: Path) -> None:
     """Show the one-time result dialog after Plasma has started, then remove its autostart entry."""
     with locked(home):
         (home / REPORT).unlink(missing_ok=True)
+        (home / LEGACY_REPORT).unlink(missing_ok=True)
         path = home / STATE / 'pending-result.json'
         if not path.is_file():
             return
@@ -232,24 +246,24 @@ def report(home: Path) -> None:
             shutil.rmtree(folder)
     log = home / STATE / 'pending-apply.log'
     if outcome.get('ok'):
-        summary = 'Pigeon desktop restored' if outcome.get('action') == 'restore' else 'Pigeon desktop ready'
+        summary = 'Roost desktop restored' if outcome.get('action') == 'restore' else 'Roost desktop ready'
         notify(summary, f'Backup: {outcome["backup"]}')
     else:
-        notify('Pigeon desktop setup failed', f'{outcome.get("error")} Details: {log}')
+        notify('Roost desktop setup failed', f'{outcome.get("error")} Details: {log}')
     from PySide6.QtWidgets import QApplication, QMessageBox
     app = QApplication([])
     if outcome.get('ok') and outcome.get('action') == 'restore':
-        QMessageBox.information(None, 'Pigeon desktop restored',
+        QMessageBox.information(None, 'Roost desktop restored',
                                 f'Your previous settings were restored from:\n{outcome["backup"]}')
     elif outcome.get('ok'):
-        QMessageBox.information(None, 'Pigeon desktop ready',
-                                'Your desktop profile was applied. To undo it, open the Pigeon Installer '
+        QMessageBox.information(None, 'Roost desktop ready',
+                                'Your desktop profile was applied. To undo it, open Roost Installer '
                                 f'and choose Restore previous settings.\n\nBackup: {outcome["backup"]}')
     else:
-        QMessageBox.critical(None, 'Pigeon desktop setup failed',
+        QMessageBox.critical(None, 'Roost desktop setup failed',
                              f'{outcome.get("error")}\n\n' + (
                                  'The restore stopped partway, so some settings files may already be restored. '
-                                 'Open Pigeon Installer and restore the same backup again.'
+                                 'Open Roost Installer and restore the same backup again.'
                                  if outcome.get('action') == 'restore' else
                                  'Changed settings files were rolled back. Your packages stay installed.')
                              + f'\n\nDetails are in {log}')

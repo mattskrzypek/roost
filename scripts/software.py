@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 from typing import NamedTuple, TypedDict
 
+from common import manifest_dir
+
 
 class Category(TypedDict):
     native: list[str]
@@ -31,9 +33,10 @@ def string_list(value: object) -> list[str]:
 
 
 def catalog(root: Path) -> tuple[dict[str, Category], dict[str, list[str]], dict[str, App]]:
-    apps = json.loads((root / 'manifests/apps.json').read_text())
+    manifests = manifest_dir(root)
+    apps = json.loads((manifests / 'apps.json').read_text())
     profiles = json.loads((root / 'manifests/profiles.json').read_text())
-    manual = json.loads((root / 'manifests/manual-apps.json').read_text())
+    manual = json.loads((manifests / 'manual-apps.json').read_text())
     if not isinstance(apps, dict) or 'core' not in apps or not isinstance(profiles, dict) or not isinstance(manual, dict):
         raise ValueError('Invalid application or profile manifest')
     categories: dict[str, Category] = {}

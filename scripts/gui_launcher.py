@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-LOG = Path.home() / '.local/state/pigeondotfiles/gui.log'
+LOG = Path.home() / '.local/state/roost/gui.log'
 
 
 def has_pyside() -> bool:
@@ -34,28 +34,28 @@ def main() -> None:
     from elevate import root_command
     from platforms import detect
     if os.geteuid() == 0:
-        tell('Pigeon Installer', 'Start the installer as your normal user, not as root.')
+        tell('Roost Installer', 'Start the installer as your normal user, not as root.')
         return
     migrate_state(Path.home())
     if not has_pyside():
         try:
             detect(Path('/etc/os-release'))
         except ValueError as error:
-            tell('Pigeon Installer', str(error))
+            tell('Roost Installer', str(error))
             return
         if (not shutil.which('pkexec') and shutil.which('sudo')
                 and not any(shutil.which(helper) for helper in ('ksshaskpass', 'kdialog'))):
-            tell('Pigeon Installer', 'To set up Qt for Python with sudo, install ksshaskpass or kdialog, '
-                 'then reopen Pigeon Installer.')
+            tell('Roost Installer', 'To set up Qt for Python with sudo, install ksshaskpass or kdialog, '
+                 'then reopen Roost Installer.')
             return
         try:
             command, environment = root_command(['/usr/bin/python3', '-B', str(HERE / 'privileged.py'),
                                                  '--bootstrap-pyside'])
         except OSError as error:
-            tell('Pigeon Installer', f'Cannot prepare the password prompt: {error}')
+            tell('Roost Installer', f'Cannot prepare the password prompt: {error}')
             return
         except RuntimeError as error:
-            tell('Pigeon Installer', str(error))
+            tell('Roost Installer', str(error))
             return
         LOG.parent.mkdir(parents=True, exist_ok=True)
         with LOG.open('a') as log:
@@ -64,7 +64,7 @@ def main() -> None:
             result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, env=environment,
                                     stdin=subprocess.DEVNULL, check=False)
         if result.returncode != 0 or not has_pyside():
-            tell('Pigeon Installer',
+            tell('Roost Installer',
                  f'Could not set up Qt for Python (exit {result.returncode}). Details: {LOG}')
             return
     os.execv(sys.executable, [sys.executable, '-B', str(HERE / 'gui.py')])

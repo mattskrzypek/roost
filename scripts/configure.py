@@ -10,9 +10,10 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from urllib.parse import quote
 from typing import NamedTuple
 
-from common import LEGACY_FILES, Entry, digest, migrate_state, target, write_key
+from common import LEGACY_CONFIG_DIRS, LEGACY_FILES, STATE, Entry, digest, migrate_state, target, write_key
 from restore import restore
 from themes import DEFAULT_THEME, THEMED_FILES, THEMES, recolor
+from software import string_list
 
 ROOT = Path(__file__).resolve().parents[1]
 SHORTCUTS = {
@@ -22,11 +23,43 @@ SHORTCUTS = {
     'screenshot': 'Print', 'shortcuts': 'Meta+Ctrl+K',
 }
 
+
 class Desktop(NamedTuple):
     distro: str
     kwin: tuple[int, ...]
     kitty: tuple[int, ...]
     qdbus: str
+
+
+class Overlay(NamedTuple):
+    pins: list[str]
+    pc_only_prefixes: tuple[str, ...]
+    pc_panel_widgets: tuple[str, ...]
+
+
+def load_overlay(root: Path, home: Path) -> Overlay:
+    path = root / 'private/overlay.json'
+    if not path.is_file():
+        return Overlay([], (), ())
+    raw = json.loads(path.read_text())
+    if not isinstance(raw, dict):
+        raise ValueError('Expected an object in private/overlay.json')
+    pins: list[str] = []
+    entries = raw.get('optional_pins', [])
+    if not isinstance(entries, list):
+        raise ValueError('Expected optional_pins list in private/overlay.json')
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get('pin'), str):
+            raise ValueError(f'Invalid optional pin entry: {entry!r}')
+        commands = string_list(entry.get('commands', []))
+        desktop_files = string_list(entry.get('desktop_files', []))
+        if any(shutil.which(cmd) for cmd in commands) or any((home / rel).is_file() for rel in desktop_files):
+            pins.append(entry['pin'])
+    return Overlay(
+        pins,
+        tuple(string_list(raw.get('pc_only_prefixes', []))),
+        tuple(string_list(raw.get('pc_panel_widgets', []))),
+    )
 
 
 def settings(apps: set[str], desktop: Desktop) -> list[tuple[str, tuple[str, ...], str, str]]:
@@ -78,11 +111,15 @@ def settings(apps: set[str], desktop: Desktop) -> list[tuple[str, tuple[str, ...
         result.append(('kglobalshortcutsrc', ('services', 'org.kde.spectacle.desktop'), '_launch', 'none'))
     return result
 
+
 def managed_block(previous: str, content: str) -> str:
-    cleaned = re.sub(r'\n?# BEGIN (?:PIGEONDOTFILES|CACHYOSDOTFILES)\n.*?\n# END (?:PIGEONDOTFILES|CACHYOSDOTFILES)\n?',
-                     '', previous, flags=re.S)
+    cleaned = re.sub(
+        r'\n?# BEGIN (?:ROOST|PIGEONDOTFILES|CACHYOSDOTFILES)\n.*?\n# END (?:ROOST|PIGEONDOTFILES|CACHYOSDOTFILES)\n?',
+        '', previous, flags=re.S,
+    )
     prefix = '\n'.join(line for line in cleaned.splitlines() if line not in content.splitlines()).rstrip('\n')
-    return (prefix + '\n\n' if prefix else '') + '# BEGIN PIGEONDOTFILES\n' + content + '\n# END PIGEONDOTFILES\n'
+    return (prefix + '\n\n' if prefix else '') + '# BEGIN ROOST\n' + content + '\n# END ROOST\n'
+
 
 def replace(path: Path, data: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,66 +133,76 @@ def replace(path: Path, data: bytes, mode: int) -> None:
         finally:
             temp_path.unlink(missing_ok=True)
 
+
 def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desktop, extras: dict[str, Path], theme_id: str) -> dict[str, tuple[bytes, int]]:
     files: dict[str, tuple[bytes, int]] = {}
     theme = THEMES[theme_id]
+    overlay = load_overlay(ROOT, home)
     wallpaper_dir = f'.local/share/{theme_id}-pigeons/'
     scheme_path = f'.local/share/color-schemes/{theme.scheme}.colors'
-    assets = ROOT / 'assets/home'
     has_code = shutil.which('code') is not None
     pins = ['applications:systemsettings.desktop', 'preferred://filemanager']
     if 'brave-origin-bin' in apps:
         pins.append('applications:brave-origin.desktop')
     if 'com.brave.Browser' in apps:
         pins.append('applications:com.brave.Browser.desktop')
+    pins.extend(overlay.pins)
     pins.append('applications:izzet-pigeons-workbench.desktop')
+    extra_widgets = ''.join(f'if (desktopProfile) panel.addWidget("{widget}");\n' for widget in overlay.pc_panel_widgets)
     escaped_home = str(home).replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$').replace('`', '\\`')
     plugin_directory = '/usr/share/zsh/plugins/' if desktop.distro in ('arch', 'cachyos') else '/usr/share/'
     launcher_icon = 'org.cachyos.hello' if desktop.distro == 'cachyos' else 'start-here-kde'
-    for source in sorted(assets.rglob('*')):
-        if not source.is_file() or '__pycache__' in source.parts:
-            continue
-        relative = source.relative_to(assets).as_posix()
-        if desktop.kwin < (6, 8) and 'coop-quick-tile-gaps/' in relative:
-            continue
-        if source.suffix == '.png':
-            if relative.startswith('.local/share/izzet-pigeons/wallpaper') and theme_id != DEFAULT_THEME:
-                relative = wallpaper_dir + source.name
-                source = ROOT / 'assets/themes' / theme_id / source.name
-            data = source.read_bytes()
-        else:
-            content = source.read_text().replace('@HOME@', escaped_home).replace('@URI_HOME@', quote(str(home), safe='/'))
-            content = content.replace('@PROFILE@', profile).replace('@PINS@', ','.join(pins))
-            content = content.replace('@QDBUS@', desktop.qdbus).replace('@LAUNCHER_ICON@', launcher_icon)
-            content = content.replace('@WALLPAPER_DIR@', wallpaper_dir).replace('@COLOR_SCHEME@', theme.scheme)
-            content = content.replace('@THEME_NAME@', theme.name)
-            if relative in THEMED_FILES:
-                content = recolor(content, theme)
-                if source.name == 'IzzetPigeons.colors':
-                    relative = scheme_path
-            if source.name == 'zshrc':
-                content = content.replace('/usr/share/zsh/plugins/', plugin_directory)
-            if source.name == 'izzet-pigeons.conf' and desktop.kitty < (0, 46):
-                content = '\n'.join(line for line in content.splitlines()
-                                    if not line.startswith(('window_title_bar', 'window_drag_tolerance'))) + '\n'
-            if source.name == 'coop-browser.desktop' and 'com.brave.Browser' in apps:
-                content = content.replace('Exec=brave-origin', 'Exec=flatpak run com.brave.Browser')
-            if source.name == 'coop-passwords.desktop' and 'com.bitwarden.desktop' in apps:
-                content = content.replace('Exec=bitwarden', 'Exec=flatpak run com.bitwarden.desktop')
-            if source.name == 'coop-editor.desktop' and not has_code:
-                content = content.replace('Exec=code', f'Exec=/usr/bin/kitty "{escaped_home}/.local/share/fresh-editor/fresh"')
-            data = content.encode()
-        files[relative] = (data, 0o755 if relative.startswith('.local/bin/') else 0o644)
+    asset_roots = [ROOT / 'assets/home']
+    if (ROOT / 'private/assets/home').is_dir():
+        asset_roots.append(ROOT / 'private/assets/home')
+    for assets in asset_roots:
+        for source in sorted(assets.rglob('*')):
+            if not source.is_file() or '__pycache__' in source.parts:
+                continue
+            relative = source.relative_to(assets).as_posix()
+            if profile == 'thinkpad' and any(prefix in relative for prefix in overlay.pc_only_prefixes):
+                continue
+            if desktop.kwin < (6, 8) and 'coop-quick-tile-gaps/' in relative:
+                continue
+            if source.suffix == '.png':
+                if relative.startswith('.local/share/izzet-pigeons/wallpaper') and theme_id != DEFAULT_THEME:
+                    relative = wallpaper_dir + source.name
+                    source = ROOT / 'assets/themes' / theme_id / source.name
+                data = source.read_bytes()
+            else:
+                content = source.read_text().replace('@HOME@', escaped_home).replace('@URI_HOME@', quote(str(home), safe='/'))
+                content = content.replace('@PROFILE@', profile).replace('@PINS@', ','.join(pins))
+                content = content.replace('@EXTRA_PANEL_WIDGETS@', extra_widgets)
+                content = content.replace('@QDBUS@', desktop.qdbus).replace('@LAUNCHER_ICON@', launcher_icon)
+                content = content.replace('@WALLPAPER_DIR@', wallpaper_dir).replace('@COLOR_SCHEME@', theme.scheme)
+                content = content.replace('@THEME_NAME@', theme.name)
+                if relative in THEMED_FILES:
+                    content = recolor(content, theme)
+                    if source.name == 'IzzetPigeons.colors':
+                        relative = scheme_path
+                if source.name == 'zshrc':
+                    content = content.replace('/usr/share/zsh/plugins/', plugin_directory)
+                if source.name == 'izzet-pigeons.conf' and desktop.kitty < (0, 46):
+                    content = '\n'.join(line for line in content.splitlines()
+                                        if not line.startswith(('window_title_bar', 'window_drag_tolerance'))) + '\n'
+                if source.name == 'coop-browser.desktop' and 'com.brave.Browser' in apps:
+                    content = content.replace('Exec=brave-origin', 'Exec=flatpak run com.brave.Browser')
+                if source.name == 'coop-passwords.desktop' and 'com.bitwarden.desktop' in apps:
+                    content = content.replace('Exec=bitwarden', 'Exec=flatpak run com.bitwarden.desktop')
+                if source.name == 'coop-editor.desktop' and not has_code:
+                    content = content.replace('Exec=code', f'Exec=/usr/bin/kitty "{escaped_home}/.local/share/fresh-editor/fresh"')
+                data = content.encode()
+            files[relative] = (data, 0o755 if relative.startswith('.local/bin/') else 0o644)
     files['.local/share/fresh-editor/fresh'] = (fresh.read_bytes(), 0o755)
     files['.local/share/fresh-editor/install-receipt.toml'] = ((fresh.parent / 'install-receipt.toml').read_bytes(), 0o644)
     files['.local/share/fresh-editor/LICENSE'] = ((fresh.parent / 'LICENSE').read_bytes(), 0o644)
     for relative, path in extras.items():
         files[relative] = (path.read_bytes(), 0o755 if relative.startswith('.local/bin/') else 0o644)
-    revision = hashlib.sha256(files['.config/pigeondotfiles/panel.js'][0])
+    revision = hashlib.sha256(files['.config/roost/panel.js'][0])
     for name in ('wallpaper.png', 'wallpaper-portrait.png'):
         revision.update(files[wallpaper_dir + name][0])
     revision.update(files[scheme_path][0])
-    files['.config/pigeondotfiles/desktop-revision'] = ((revision.hexdigest() + '\n').encode(), 0o644)
+    files['.config/roost/desktop-revision'] = ((revision.hexdigest() + '\n').encode(), 0o644)
     blocks = {
         '.config/fish/config.fish': 'source ~/.config/fish/izzet-pigeons.fish',
         '.config/kitty/kitty.conf': 'include ../coop-workstation/kitty.conf\ninclude izzet-pigeons.conf',
@@ -168,15 +215,15 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
         files[relative] = (managed_block(original, content).encode(), 0o644)
     return files
 
+
 def apply(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desktop, extras: dict[str, Path], theme_id: str) -> Path:
     migrate_state(home)
     files = prepare(home, profile, apps, fresh, desktop, extras, theme_id)
     keys = settings(apps, desktop)
     paths = set(files) | {f'.config/{key[0]}' for key in keys}
-    paths.update({'.config/plasma-org.kde.plasma.desktop-appletsrc', '.local/state/pigeondotfiles/desktop-applied',
-                  *LEGACY_FILES})
+    paths.update({'.config/plasma-org.kde.plasma.desktop-appletsrc', f'{STATE}/desktop-applied', *LEGACY_FILES})
     targets = {relative: target(home, relative) for relative in sorted(paths)}
-    state = home / '.local/state/pigeondotfiles/backups'
+    state = home / STATE / 'backups'
     if state.resolve() != state.absolute():
         raise ValueError(f'Backup directory must not contain symlinks: {state}')
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -200,10 +247,11 @@ def apply(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Deskto
             write_key(home, file, groups, key, value)
         for relative in LEGACY_FILES:
             targets[relative].unlink(missing_ok=True)
-        try:
-            (home / '.config/cachyosdotfiles').rmdir()
-        except OSError:
-            pass
+        for old_dir in LEGACY_CONFIG_DIRS:
+            try:
+                (home / old_dir).rmdir()
+            except OSError:
+                pass
         (home / 'Projects').mkdir(exist_ok=True)
     except (OSError, ValueError, RuntimeError, CalledProcessError) as error:
         restore(home, backup)

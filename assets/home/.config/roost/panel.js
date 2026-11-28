@@ -30,7 +30,7 @@ panel.addWidget("org.kde.plasma.pager");
 const tasks = panel.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", "@PINS@");
-panel.addWidget("org.kde.plasma.marginsseparator");
+@EXTRA_PANEL_WIDGETS@panel.addWidget("org.kde.plasma.marginsseparator");
 panel.addWidget("org.kde.plasma.systemtray");
 panel.addWidget("org.kde.plasma.digitalclock");
 panel.addWidget("org.kde.plasma.showdesktop");

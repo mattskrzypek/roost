@@ -1,4 +1,4 @@
-"""Graphical Pigeon Installer: the same choices as install.py, without a terminal, from inside Plasma."""
+"""Graphical Roost Installer: the same choices as install.py, without a terminal, from inside Plasma."""
 import codecs
 from collections.abc import Iterator
 import json
@@ -18,10 +18,10 @@ from PySide6.QtWidgets import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import migrate_state
+from common import STATE, migrate_state
 from configure import ROOT
 from elevate import root_command
-from pending import HOOK, STATE, pending_dir, stage_restore
+from pending import HOOK, pending_dir, stage_restore
 from plan import Plan, mapping, resolve, source
 from platforms import Host, detect, qt_dbus, validate_host
 from software import App, catalog, expand
@@ -81,7 +81,7 @@ class Installer(QWizard):
         self.theme = DEFAULT_THEME
         self.fish = True
         self.selected: set[str] = set()
-        self.setWindowTitle('Pigeon Installer')
+        self.setWindowTitle('Roost Installer')
         self.setWizardStyle(QWizard.WizardStyle.ModernStyle)
         self.setOption(QWizard.WizardOption.NoBackButtonOnLastPage)
         self.setOption(QWizard.WizardOption.NoCancelButtonOnLastPage)
@@ -119,11 +119,11 @@ class Page(QWizardPage):
 
 class IntroPage(Page):
     def __init__(self) -> None:
-        super().__init__('Pigeon desktop setup', 'Set up the Pigeon desktop profile, themes, and applications on this computer.')
+        super().__init__('Roost desktop setup', 'Set up the Roost desktop profile, themes, and applications on this computer.')
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.RichText)
-        self.install = QRadioButton('Install or update the Pigeon desktop')
+        self.install = QRadioButton('Install or update the Roost desktop')
         self.restore = QRadioButton('Restore settings from an earlier backup')
         self.install.setChecked(True)
         for widget in (self.status, self.install, self.restore):
@@ -455,7 +455,7 @@ class InstallPage(Page):
         self.log.clear()
         self.progress.setRange(0, 0)
         self.label.setText('Starting…')
-        with NamedTemporaryFile('w', prefix='pigeon-request-', suffix='.json', delete=False) as handle:
+        with NamedTemporaryFile('w', prefix='roost-request-', suffix='.json', delete=False) as handle:
             json.dump({'profile': wizard.profile, 'theme': wizard.theme, 'apps': sorted(wizard.selected),
                        'fish': wizard.fish}, handle)
             self.request = Path(handle.name)
@@ -538,12 +538,12 @@ class DonePage(Page):
 def main() -> None:
     migrate_state(Path.home())
     app = QApplication(sys.argv)
-    app.setApplicationDisplayName('Pigeon Installer')
-    app.setDesktopFileName('pigeon-installer')
+    app.setApplicationDisplayName('Roost Installer')
+    app.setDesktopFileName('roost-installer')
     try:
         host = detect(Path('/etc/os-release'))
     except ValueError as error:
-        QMessageBox.critical(None, 'Pigeon Installer', str(error))
+        QMessageBox.critical(None, 'Roost Installer', str(error))
         sys.exit(1)
     try:
         validate_host(host, host.family, offline=False)

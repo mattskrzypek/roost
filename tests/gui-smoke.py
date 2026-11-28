@@ -12,9 +12,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from common import STATE
 from configure import Desktop, ROOT
 from gui_install import load
-from pending import HOOK, REPORT, STATE, Request, apply_pending, hook_text, pending_dir, stage, stage_restore
+from pending import HOOK, REPORT, Request, apply_pending, hook_text, pending_dir, stage, stage_restore
 from platforms import Host, qt_dbus, version
 import privileged
 from privileged import install_command
@@ -155,7 +156,7 @@ def check_report(home: Path) -> None:
 
 def check_pending(fresh: Path) -> None:
     desktop = Desktop('cachyos', version('kwin_wayland'), version('kitty'), qt_dbus())
-    with TemporaryDirectory(prefix='pigeondotfiles-gui-') as room:
+    with TemporaryDirectory(prefix='roost-gui-') as room:
         home = Path(room) / 'gui home'
         (home / '.config').mkdir(parents=True)
         kwinrc = home / '.config/kwinrc'
@@ -280,8 +281,10 @@ def check_wizard(home: Path) -> None:
     assert sum(not group.isHidden() for group in page.groups()) == 1
     page.filter.setText('FLATPAK')
     flatpaks = {key for key in items if wizard.channels[key] == 'Flatpak'}
+    expected_visible = {key for key, item in items.items()
+                        if any('flatpak' in value.casefold() for value in (item.text(0), key, item.text(1)))}
     visible = {key for key, item in items.items() if not item.isHidden()}
-    assert visible == flatpaks, (visible - flatpaks, flatpaks - visible)
+    assert flatpaks and visible == expected_visible, (visible, expected_visible)
     assert page.checked() == expected
     page.filter.clear()
     assert all(not item.isHidden() for item in items.values()) and page.checked() == expected
@@ -344,15 +347,15 @@ def main() -> None:
     args = parser.parse_args()
     check_privileged()
     check_requests()
-    with TemporaryDirectory(prefix='pigeondotfiles-hook-') as room:
+    with TemporaryDirectory(prefix='roost-hook-') as room:
         check_elevation(Path(room))
         check_hook_is_silent(Path(room))
         check_original_shell(Path(room))
-    with TemporaryDirectory(prefix='pigeondotfiles-fresh-') as room:
+    with TemporaryDirectory(prefix='roost-fresh-') as room:
         check_pending(args.fresh if args.fresh else download_fresh(ROOT, Path(room)))
-    with TemporaryDirectory(prefix='pigeondotfiles-launcher-') as room:
+    with TemporaryDirectory(prefix='roost-launcher-') as room:
         check_launcher(Path(room))
-    with TemporaryDirectory(prefix='pigeondotfiles-wizard-') as room:
+    with TemporaryDirectory(prefix='roost-wizard-') as room:
         check_wizard(Path(room))
     print('GUI installer smoke test passed.')
 

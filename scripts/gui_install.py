@@ -12,10 +12,10 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import migrate_state
+from common import STATE, migrate_state
 from configure import ROOT
 from elevate import root_command
-from pending import STATE, Request, stage
+from pending import Request, stage
 from plan import Plan, resolve
 from platforms import Host, detect, qt_dbus, validate_host, version
 from software import App, catalog, validate
@@ -83,7 +83,7 @@ def main() -> None:
     kwin = validate_host(detected, detected.family, offline=False)
     plan = resolve(ROOT, detected, options, selected)
     previous_shell = original_shell(Path.home(), pwd.getpwuid(os.getuid()).pw_shell)
-    with TemporaryDirectory(prefix='pigeondotfiles-') as temp:
+    with TemporaryDirectory(prefix='roost-') as temp:
         directory = Path(temp)
         step('Downloading and verifying pinned releases')
         download_fresh(ROOT, directory)

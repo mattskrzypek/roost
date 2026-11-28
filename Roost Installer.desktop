@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Pigeon Installer
-Comment=Install the Pigeon desktop profile without a terminal
+Name=Roost Installer
+Comment=Install the Roost KDE Plasma workstation profile without a terminal
 Icon=system-software-install
 # %k is this file's own path, so the repo folder can live anywhere.
 Exec=sh -c "exec /usr/bin/python3 -B \\"\\$(dirname \\"\\$0\\")/scripts/gui_launcher.py\\"" %k

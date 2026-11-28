@@ -17,13 +17,13 @@ def main() -> None:
     desktop = Desktop('cachyos', (6, 8), (0, 46), 'qdbus6')
     profiles = ('pc', 'thinkpad')
     distros = ('cachyos', 'arch', 'debian', 'fedora')
-    with TemporaryDirectory(prefix='pigeon-themes-') as room:
+    with TemporaryDirectory(prefix='roost-themes-') as room:
         home = Path(room)
         revisions: set[bytes] = set()
         for theme_id, theme in THEMES.items():
             files = prepare(home, 'thinkpad', set(), fresh, desktop, {}, theme_id)
-            revisions.add(files['.config/pigeondotfiles/desktop-revision'][0])
-            panel = files['.config/pigeondotfiles/panel.js'][0].decode()
+            revisions.add(files['.config/roost/desktop-revision'][0])
+            panel = files['.config/roost/panel.js'][0].decode()
             assert f'/share/{theme_id}-pigeons/' in panel, theme_id
             scheme = files[f'.local/share/color-schemes/{theme.scheme}.colors'][0].decode()
             assert f'BackgroundNormal={",".join(map(str, rgb(theme.background)))}\n' in scheme, theme_id

@@ -12,7 +12,7 @@ ASKPASS = Path(__file__).resolve().parent / 'askpass.py'
 
 
 def stage_askpass(home: Path) -> Path:
-    target = home / '.local/state/pigeondotfiles/askpass.py'
+    target = home / '.local/state/roost/askpass.py'
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with NamedTemporaryFile(dir=target.parent, delete=False) as handle:
         staged = Path(handle.name)

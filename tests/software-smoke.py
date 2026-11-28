@@ -59,7 +59,7 @@ def main() -> None:
         assert is_live_boot(f'26 25 11:0 / {mount} ro - iso9660 /dev/sr0 ro', '')
     for argument in ('boot=live', 'root=live:CDLABEL=Fedora', 'archisobasedir=arch'):
         assert is_live_boot(installed, argument)
-    with TemporaryDirectory(prefix='pigeondotfiles-platform-') as room:
+    with TemporaryDirectory(prefix='roost-platform-') as room:
         check_platforms(Path(room) / 'os-release')
 
     _, _, options = catalog(ROOT)
@@ -75,7 +75,7 @@ def main() -> None:
 
     groups = sorted({option.category for option in options.values()} - {'core'})
     group = groups.index('desktop-extras') + 1
-    with TemporaryDirectory(prefix='cachy-selection-') as temporary:
+    with TemporaryDirectory(prefix='roost-selection-') as temporary:
         selection = Path(temporary) / 'selected.txt'
         # A different distro can be previewed, but must be rejected before installation.
         distribution = detect(Path('/etc/os-release')).distribution

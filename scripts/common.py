@@ -12,6 +12,26 @@ class Entry(TypedDict):
     installed_sha256: str
 
 
+STATE = '.local/state/roost'
+LEGACY_STATES = ('.local/state/cachyosdotfiles', '.local/state/pigeondotfiles')
+LEGACY_FILES = (
+    '.config/autostart/cachyosdotfiles-first-login.desktop',
+    '.local/bin/cachyosdotfiles-first-login',
+    '.config/cachyosdotfiles/panel.js',
+    '.config/cachyosdotfiles/desktop-revision',
+    '.config/autostart/pigeondotfiles-first-login.desktop',
+    '.local/bin/pigeondotfiles-first-login',
+    '.config/pigeondotfiles/panel.js',
+    '.config/pigeondotfiles/desktop-revision',
+)
+LEGACY_CONFIG_DIRS = ('.config/cachyosdotfiles', '.config/pigeondotfiles')
+
+
+def manifest_dir(root: Path) -> Path:
+    private = root / 'private/manifests'
+    return private if private.is_dir() else root / 'manifests'
+
+
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -31,33 +51,30 @@ def target(home: Path, relative: str) -> Path:
     return destination
 
 
-LEGACY_STATE = '.local/state/cachyosdotfiles'
-# Files the profile installed before the repo was renamed from cachyosdotfiles. apply() backs them up and removes them.
-LEGACY_FILES = ('.config/autostart/cachyosdotfiles-first-login.desktop', '.local/bin/cachyosdotfiles-first-login',
-                '.config/cachyosdotfiles/panel.js', '.config/cachyosdotfiles/desktop-revision')
-
-
 def migrate_state(home: Path) -> None:
-    """Move state from the cachyosdotfiles name once, keeping every backup restorable under the new path."""
-    old, new = home / LEGACY_STATE, home / '.local/state/pigeondotfiles'
-    if old.is_symlink() or not old.is_dir():
-        return
-    if not new.exists():
-        old.rename(new)
-        return
-    for item in old.iterdir():
-        destination = new / item.name
-        if item.name == 'backups' and destination.is_dir() and not item.is_symlink():
-            for backup in item.iterdir():
-                if not (destination / backup.name).exists():
-                    backup.rename(destination / backup.name)
-        elif not destination.exists():
-            item.rename(destination)
-    for leftover in (old / 'backups', old):
-        try:
-            leftover.rmdir()
-        except OSError:
-            pass
+    """Move state from earlier project names once, keeping every backup restorable under ~/.local/state/roost."""
+    new = home / STATE
+    for legacy in LEGACY_STATES:
+        old = home / legacy
+        if old.is_symlink() or not old.is_dir():
+            continue
+        if not new.exists():
+            new.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            old.rename(new)
+            continue
+        for item in old.iterdir():
+            destination = new / item.name
+            if item.name == 'backups' and destination.is_dir() and not item.is_symlink():
+                for backup in item.iterdir():
+                    if not (destination / backup.name).exists():
+                        backup.rename(destination / backup.name)
+            elif not destination.exists():
+                item.rename(destination)
+        for leftover in (old / 'backups', old):
+            try:
+                leftover.rmdir()
+            except OSError:
+                pass
 
 
 def run(arguments: list[str]) -> None:

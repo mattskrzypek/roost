@@ -1,4 +1,4 @@
-# Pigeon Desktop
+# Roost
 
 A KDE Plasma workstation installer with 20 illustrated pigeon themes, paired portrait and landscape wallpapers, matching colors for Plasma, Kitty, Fish, Starship, and Fresh, and both graphical and terminal installers.
 
@@ -14,23 +14,23 @@ Supports **CachyOS**, **Arch Linux**, **Debian 13+**, and **Fedora** on **x86_64
 
 Use the graphical installer directly from a running KDE Plasma desktop—for example, from a folder copied off a USB drive onto a freshly installed machine:
 
-1. Copy or clone `pigeon-desktop` into your home folder (avoid running directly off FAT/exFAT removable media, which strips launcher permissions).
-2. Double-click **`Pigeon Installer`** in Dolphin and allow Plasma to run it. On first launch, an administrator prompt installs Qt for Python (`pyside6`, `python3-pyside6.qtwidgets`, or `python3-pyside6`) if needed.
+1. Copy or clone `roost` into your home folder (avoid running directly off FAT/exFAT removable media, which strips launcher permissions).
+2. Double-click **`Roost Installer`** in Dolphin and allow Plasma to run it. On first launch, an administrator prompt installs Qt for Python (`pyside6`, `python3-pyside6.qtwidgets`, or `python3-pyside6`) if needed.
 3. Choose a device profile (`pc` or `thinkpad`), pick one of the 20 themes, filter or toggle optional applications, and review the resolved package plan.
 4. Choose **Install** and enter your password once for native packages and the Fish login shell. User-scoped Flatpaks install without root, and pinned releases are verified by SHA-256 over HTTPS.
-5. Choose **Log out now…** and sign back in. Staged settings apply before `plasmashell` starts, with a full backup of every replaced file under `~/.local/state/pigeondotfiles/backups/`.
+5. Choose **Log out now…** and sign back in. Staged settings apply before `plasmashell` starts, with a full backup of every replaced file under `~/.local/state/roost/backups/`.
 
-Staging is self-contained under `~/.local/state/pigeondotfiles/`, so moving or deleting the checkout folder before logging back in will not interrupt setup. On Debian systems without `pkexec`, install `ksshaskpass` or `kdialog` if neither is already present so `sudo` can display a graphical password prompt. AUR packages remain disabled in the GUI because `yay` PKGBUILD diffs require terminal review.
+Staging is self-contained under `~/.local/state/roost/`, so moving or deleting the checkout folder before logging back in will not interrupt setup. On Debian systems without `pkexec`, install `ksshaskpass` or `kdialog` if neither is already present so `sudo` can display a graphical password prompt. AUR packages remain disabled in the GUI because `yay` PKGBUILD diffs require terminal review.
 
-To roll back from the desktop, reopen **`Pigeon Installer`** and choose **Restore settings from an earlier backup** (with an option to restore your previous login shell at the same time).
+To roll back from the desktop, reopen **`Roost Installer`** and choose **Restore settings from an earlier backup** (with an option to restore your previous login shell at the same time).
 
 ## Preview or install from a terminal
 
 Preview any profile and theme without installing packages or changing settings:
 
 ```sh
-git clone https://github.com/mattskrzypek/pigeon-desktop.git
-cd pigeon-desktop
+git clone https://github.com/mattskrzypek/roost.git
+cd roost
 bash install.sh --profile pc --theme temur --plan
 ```
 
@@ -45,15 +45,15 @@ Izzet is the default theme. Pass `--apps none` for core tools only, `--keep-logi
 To restore managed settings from a terminal, sign out of Plasma and run:
 
 ```sh
-bash restore.sh ~/.local/state/pigeondotfiles/backups/settings-EXAMPLE
+bash restore.sh ~/.local/state/roost/backups/settings-EXAMPLE
 ```
 
-Earlier installations created under `~/.local/state/cachyosdotfiles` migrate automatically on the next install or restore.
+Earlier installations created under `~/.local/state/cachyosdotfiles` or `~/.local/state/pigeondotfiles` migrate automatically on the next install or restore.
 
 ## Validation
 
 ```sh
-shellcheck install.sh restore.sh tests/plasma-smoke.sh assets/home/.local/bin/pigeondotfiles-first-login
+shellcheck install.sh restore.sh tests/plasma-smoke.sh assets/home/.local/bin/roost-first-login
 pyright
 python -B tests/software-smoke.py
 python -B tests/tui-smoke.py

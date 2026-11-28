@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from typing import NamedTuple
 
+from common import manifest_dir
 from platforms import Host
 from software import App, string_list
 
@@ -33,7 +34,7 @@ def text_map(value: object) -> dict[str, str]:
 
 
 def mapping(root: Path, host: Host) -> Mapping:
-    raw = json.loads((root / 'manifests/platform-packages.json').read_text())
+    raw = json.loads((manifest_dir(root) / 'platform-packages.json').read_text())
     family = host.distribution if host.distribution in raw else host.package_distribution
     values = raw[family]
     if not isinstance(values, dict) or not isinstance(values.get('native', {}), dict):

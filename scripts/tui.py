@@ -1,4 +1,4 @@
-"""Full-screen configuration for the Pigeon desktop installer."""
+"""Full-screen configuration for the Roost desktop installer."""
 import curses
 from collections.abc import Callable
 from textwrap import wrap
@@ -49,7 +49,7 @@ def menu(screen: curses.window, context: str, title: str, detail: str, rows: lis
             continue
         x = max(2, (width - 86) // 2)
         rule = '-' * min(84, width - x - 2)
-        draw(screen, 1, x, '>>  PIGEON DESKTOP', style(BLUE, curses.A_BOLD))
+        draw(screen, 1, x, '>>  ROOST', style(BLUE, curses.A_BOLD))
         draw(screen, 2, x, context, style(RED, curses.A_BOLD))
         draw(screen, 3, x, rule, curses.A_DIM)
         draw(screen, 4, x, title, curses.A_BOLD)

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=@THEME_NAME@ desktop setup
-Exec="@HOME@/.local/bin/cachyosdotfiles-first-login"
+Exec="@HOME@/.local/bin/pigeondotfiles-first-login"
 OnlyShowIn=KDE;
 Terminal=false

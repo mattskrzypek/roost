@@ -22,8 +22,8 @@ def main() -> None:
         revisions: set[bytes] = set()
         for theme_id, theme in THEMES.items():
             files = prepare(home, 'thinkpad', set(), fresh, desktop, {}, theme_id)
-            revisions.add(files['.config/cachyosdotfiles/desktop-revision'][0])
-            panel = files['.config/cachyosdotfiles/panel.js'][0].decode()
+            revisions.add(files['.config/pigeondotfiles/desktop-revision'][0])
+            panel = files['.config/pigeondotfiles/panel.js'][0].decode()
             assert f'/share/{theme_id}-pigeons/' in panel, theme_id
             scheme = files[f'.local/share/color-schemes/{theme.scheme}.colors'][0].decode()
             assert f'BackgroundNormal={",".join(map(str, rgb(theme.background)))}\n' in scheme, theme_id

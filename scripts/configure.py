@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from urllib.parse import quote
 from typing import NamedTuple
 
-from common import Entry, digest, target, write_key
+from common import LEGACY_FILES, Entry, digest, migrate_state, target, write_key
 from restore import restore
 from themes import DEFAULT_THEME, THEMED_FILES, THEMES, recolor
 
@@ -79,9 +79,10 @@ def settings(apps: set[str], desktop: Desktop) -> list[tuple[str, tuple[str, ...
     return result
 
 def managed_block(previous: str, content: str) -> str:
-    cleaned = re.sub(r'\n?# BEGIN CACHYOSDOTFILES\n.*?\n# END CACHYOSDOTFILES\n?', '', previous, flags=re.S)
+    cleaned = re.sub(r'\n?# BEGIN (?:PIGEONDOTFILES|CACHYOSDOTFILES)\n.*?\n# END (?:PIGEONDOTFILES|CACHYOSDOTFILES)\n?',
+                     '', previous, flags=re.S)
     prefix = '\n'.join(line for line in cleaned.splitlines() if line not in content.splitlines()).rstrip('\n')
-    return (prefix + '\n\n' if prefix else '') + '# BEGIN CACHYOSDOTFILES\n' + content + '\n# END CACHYOSDOTFILES\n'
+    return (prefix + '\n\n' if prefix else '') + '# BEGIN PIGEONDOTFILES\n' + content + '\n# END PIGEONDOTFILES\n'
 
 def replace(path: Path, data: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,11 +151,11 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
     files['.local/share/fresh-editor/LICENSE'] = ((fresh.parent / 'LICENSE').read_bytes(), 0o644)
     for relative, path in extras.items():
         files[relative] = (path.read_bytes(), 0o755 if relative.startswith('.local/bin/') else 0o644)
-    revision = hashlib.sha256(files['.config/cachyosdotfiles/panel.js'][0])
+    revision = hashlib.sha256(files['.config/pigeondotfiles/panel.js'][0])
     for name in ('wallpaper.png', 'wallpaper-portrait.png'):
         revision.update(files[wallpaper_dir + name][0])
     revision.update(files[scheme_path][0])
-    files['.config/cachyosdotfiles/desktop-revision'] = ((revision.hexdigest() + '\n').encode(), 0o644)
+    files['.config/pigeondotfiles/desktop-revision'] = ((revision.hexdigest() + '\n').encode(), 0o644)
     blocks = {
         '.config/fish/config.fish': 'source ~/.config/fish/izzet-pigeons.fish',
         '.config/kitty/kitty.conf': 'include ../coop-workstation/kitty.conf\ninclude izzet-pigeons.conf',
@@ -168,12 +169,14 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
     return files
 
 def apply(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desktop, extras: dict[str, Path], theme_id: str) -> Path:
+    migrate_state(home)
     files = prepare(home, profile, apps, fresh, desktop, extras, theme_id)
     keys = settings(apps, desktop)
     paths = set(files) | {f'.config/{key[0]}' for key in keys}
-    paths.update({'.config/plasma-org.kde.plasma.desktop-appletsrc', '.local/state/cachyosdotfiles/desktop-applied'})
+    paths.update({'.config/plasma-org.kde.plasma.desktop-appletsrc', '.local/state/pigeondotfiles/desktop-applied',
+                  *LEGACY_FILES})
     targets = {relative: target(home, relative) for relative in sorted(paths)}
-    state = home / '.local/state/cachyosdotfiles/backups'
+    state = home / '.local/state/pigeondotfiles/backups'
     if state.resolve() != state.absolute():
         raise ValueError(f'Backup directory must not contain symlinks: {state}')
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -195,6 +198,12 @@ def apply(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Deskto
                 replace(path, data, mode)
         for file, groups, key, value in keys:
             write_key(home, file, groups, key, value)
+        for relative in LEGACY_FILES:
+            targets[relative].unlink(missing_ok=True)
+        try:
+            (home / '.config/cachyosdotfiles').rmdir()
+        except OSError:
+            pass
         (home / 'Projects').mkdir(exist_ok=True)
     except (OSError, ValueError, RuntimeError, CalledProcessError) as error:
         restore(home, backup)

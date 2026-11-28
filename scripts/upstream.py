@@ -3,16 +3,34 @@ import json
 from pathlib import Path
 import re
 import shutil
+import ssl
 import subprocess
 import tarfile
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
+import warnings
 
-from common import digest, run
+from common import digest
 
 
 def check_download(url: str, checksum: str, archive: Path) -> None:
     if not url.startswith('https://github.com/') or not re.fullmatch(r'[a-f0-9]{64}', checksum):
         raise ValueError(f'Invalid pinned release metadata for {url}')
-    run(['curl', '--fail', '--show-error', '--silent', '--location', '--retry', '3', '--output', str(archive), url])
+    context = ssl.create_default_context()
+    for attempt in range(4):
+        try:
+            with urlopen(url, timeout=30, context=context) as response, archive.open('wb') as output:
+                if not response.geturl().startswith('https://'):
+                    raise ValueError(f'Pinned download redirected outside HTTPS: {response.geturl()}')
+                shutil.copyfileobj(response, output, length=1024 * 1024)
+            break
+        except (URLError, TimeoutError, OSError) as error:
+            if attempt == 3:
+                raise
+            warnings.warn(f'Download attempt {attempt + 1} failed for {url}: {error}. Retrying.',
+                          RuntimeWarning, stacklevel=2)
+            time.sleep(attempt + 1)
     if digest(archive) != checksum:
         raise ValueError(f'Upstream release SHA-256 mismatch for {url}')
 

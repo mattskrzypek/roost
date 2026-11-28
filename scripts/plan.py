@@ -32,8 +32,9 @@ def text_map(value: object) -> dict[str, str]:
     return dict(value)
 
 
-def mapping(root: Path, family: str) -> Mapping:
+def mapping(root: Path, host: Host) -> Mapping:
     raw = json.loads((root / 'manifests/platform-packages.json').read_text())
+    family = host.distribution if host.distribution in raw else host.package_distribution
     values = raw[family]
     if not isinstance(values, dict) or not isinstance(values.get('native', {}), dict):
         raise ValueError(f'Invalid package mapping for {family}')
@@ -63,7 +64,7 @@ def source(host: Host, packages: Mapping, key: str, app: App) -> tuple[str, list
         return 'pinned download', [packages.assets[key]]
     if key in packages.native:
         return 'native', packages.native[key]
-    if app.channel == 'native' and (host.distribution == 'cachyos' or key in packages.same):
+    if app.channel == 'native' and (host.package_distribution == 'cachyos' or key in packages.same):
         return 'native', [key]
     if app.category == 'core':
         raise ValueError(f'Missing required {host.distribution} mapping for {key}')
@@ -71,7 +72,7 @@ def source(host: Host, packages: Mapping, key: str, app: App) -> tuple[str, list
 
 
 def resolve(root: Path, host: Host, options: dict[str, App], selected: set[str]) -> Plan:
-    packages = mapping(root, host.distribution)
+    packages = mapping(root, host)
     core = {key for key, app in options.items() if app.category == 'core'}
     native: set[str] = set()
     flatpaks: set[str] = set()
@@ -90,6 +91,6 @@ def resolve(root: Path, host: Host, options: dict[str, App], selected: set[str])
         native.add('flatpak')
     if aur:
         native.add('base-devel')
-        if host.distribution == 'cachyos':
+        if host.package_distribution == 'cachyos':
             native.add('yay')
     return Plan(sorted(native), sorted(flatpaks), sorted(aur), manual, sorted(assets))

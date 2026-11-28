@@ -11,29 +11,36 @@ from common import require_offline, run
 
 Family = Literal['arch', 'debian', 'fedora']
 FAMILIES: tuple[Family, ...] = ('arch', 'debian', 'fedora')
+DISTRIBUTIONS: dict[str, Family] = {'arch': 'arch', 'cachyos': 'arch', 'debian': 'debian', 'fedora': 'fedora'}
 
 
 class Host(NamedTuple):
     family: Family
     distribution: str
     version: str
+    package_distribution: str
 
 
 def detect(path: Path) -> Host:
     values: dict[str, str] = {}
     for line in path.read_text().splitlines():
         key, equal, value = line.partition('=')
-        if equal and key in ('ID', 'VERSION_ID'):
+        if equal and key in ('ID', 'VERSION_ID', 'ID_LIKE'):
             tokens = shlex.split(value)
-            if len(tokens) == 1:
+            if key == 'ID_LIKE':
+                values[key] = ' '.join(tokens)
+            elif len(tokens) == 1:
                 values[key] = tokens[0]
     distribution = values.get('ID', '')
-    families: dict[str, Family] = {'arch': 'arch', 'cachyos': 'arch', 'debian': 'debian', 'fedora': 'fedora'}
-    try:
-        family = families[distribution]
-    except KeyError as error:
-        raise ValueError(f'Unsupported distribution ID {distribution!r}. Use Debian, Fedora, Arch or CachyOS.') from error
-    return Host(family, distribution, values.get('VERSION_ID', ''))
+    likes = values.get('ID_LIKE', '').split()
+    package_distribution = distribution
+    if distribution not in DISTRIBUTIONS:
+        package_distribution = 'cachyos' if 'cachyos' in likes else next(
+            (name for name in likes if name in DISTRIBUTIONS), '')
+    if not package_distribution:
+        raise ValueError(f'Unsupported distribution ID {distribution!r} with ID_LIKE {likes!r}. '
+                         'Use a Debian, Fedora, Arch or CachyOS based system.')
+    return Host(DISTRIBUTIONS[package_distribution], distribution, values.get('VERSION_ID', ''), package_distribution)
 
 
 def version(executable: str) -> tuple[int, ...]:
@@ -53,7 +60,8 @@ def is_live_boot(mountinfo: str, cmdline: str) -> bool:
                for argument in cmdline.split())
 
 
-def validate_host(host: Host, selected: Family) -> tuple[int, ...]:
+def validate_host(host: Host, selected: Family, offline: bool = True) -> tuple[int, ...]:
+    """offline=False is for the GUI, which defers settings to the next login, before plasmashell starts."""
     if host.family != selected:
         raise ValueError(f'Selected {selected}, but the installed distribution is {host.distribution}.')
     if os.geteuid() == 0:
@@ -62,9 +70,10 @@ def validate_host(host: Host, selected: Family) -> tuple[int, ...]:
         raise RuntimeError('The bundled Fresh and Starship releases require x86_64.')
     if is_live_boot(Path('/proc/self/mountinfo').read_text(), Path('/proc/cmdline').read_text()):
         raise RuntimeError('Boot the installed system before running the installer.')
-    if host.family == 'debian' and (not host.version.isdecimal() or int(host.version) < 13):
+    if host.distribution == 'debian' and host.version.isdecimal() and int(host.version) < 13:
         raise RuntimeError('This profile requires Debian 13 or later with Plasma 6.')
-    require_offline()
+    if offline:
+        require_offline()
     kwin = version('kwin_wayland')
     if kwin < (6, 3):
         raise RuntimeError('Install KDE Plasma 6.3 or later with KWin Wayland.')
@@ -75,26 +84,24 @@ def validate_host(host: Host, selected: Family) -> tuple[int, ...]:
     return kwin
 
 
-def preview(family: Family, packages: list[str]) -> None:
-    if family == 'arch':
-        run(['pacman', '-Sp', '--needed', '--print-format', '%r/%n %v', '--', *packages])
-    elif family == 'debian':
-        run(['apt-get', '--simulate', '--no-remove', 'install', *packages])
-    else:
-        installed_and_available = subprocess.check_output(
-            ['dnf5', '-q', 'repoquery', '--queryformat', '%{name}\\n', *packages], text=True)
-        missing = set(packages) - set(installed_and_available.splitlines())
-        if missing:
-            raise ValueError(f'Enabled Fedora repositories are missing: {", ".join(sorted(missing))}')
-        print('DNF5 found every requested package. Review its transaction before confirming.', flush=True)
+def preview_fedora(packages: list[str]) -> None:
+    installed_and_available = subprocess.check_output(
+        ['dnf5', '-q', 'repoquery', '--queryformat', '%{name}\\n', *packages], text=True)
+    missing = set(packages) - set(installed_and_available.splitlines())
+    if missing:
+        raise ValueError(f'Enabled Fedora repositories are missing: {", ".join(sorted(missing))}')
+    print('DNF5 found every requested package. Review its transaction before confirming.', flush=True)
 
 
 def install_native(family: Family, packages: list[str]) -> None:
     commands: dict[Family, list[str]] = {
-        'arch': ['pacman', '-S', '--needed', '--'],
+        'arch': ['pacman', '-Syu', '--needed', '--'],
         'debian': ['apt-get', '--no-remove', 'install'],
         'fedora': ['dnf5', 'install'],
     }
+    if family == 'debian':
+        run(['sudo', 'apt-get', 'update'])
+        run(['apt-get', '--simulate', *commands[family][1:], *packages])
     run(['sudo', *commands[family], *packages])
 
 

@@ -12,21 +12,20 @@ import tui
 from common import run
 from configure import Desktop, ROOT, apply
 from plan import mapping, resolve, source
-from platforms import Family, Host, detect, install_native, preview, qt_dbus, validate_host, version
+from platforms import DISTRIBUTIONS, Host, detect, install_native, preview_fedora, qt_dbus, validate_host, version
 from software import catalog, checklist, expand, validate
 from themes import DEFAULT_THEME, THEMES
 from upstream import download_extras, download_fresh
 
 
 def choose_host(detected: Host, selected: str | None, interactive: bool) -> Host:
-    names: dict[str, Family] = {'arch': 'arch', 'cachyos': 'arch', 'debian': 'debian', 'fedora': 'fedora'}
     if selected is None and interactive:
         selected = input(f'Distro (arch, cachyos, debian or fedora) [{detected.distribution}]: ').strip() or None
     if selected is None or selected == detected.distribution:
         return detected
-    if selected not in names:
-        raise ValueError(f'Choose a supported distro: {", ".join(names)}')
-    return Host(names[selected], selected, '')
+    if selected not in DISTRIBUTIONS:
+        raise ValueError(f'Choose a supported distro: {", ".join(DISTRIBUTIONS)}')
+    return Host(DISTRIBUTIONS[selected], selected, '', selected)
 
 
 def main() -> None:
@@ -65,8 +64,9 @@ def main() -> None:
             selected = expand(categories, [name.strip() for name in names])
         return (selected | validate(options, set(args.enable))) - validate(options, set(args.disable))
 
+    channels: dict[str, str] = {}
     if full_screen or (interactive and editable):
-        packages = mapping(ROOT, host.distribution)
+        packages = mapping(ROOT, host)
         channels = {key: source(host, packages, key, app)[0] for key, app in options.items()}
 
     if full_screen:
@@ -114,13 +114,14 @@ def main() -> None:
     if detected.distribution != host.distribution:
         parser.error(f'Cannot install the {host.distribution} package plan on {detected.distribution}.')
     kwin = validate_host(detected, host.family)
-    if plan.aur and host.distribution == 'arch' and not shutil.which('yay'):
-        raise RuntimeError('Selected AUR apps require an existing yay installation on plain Arch.')
-    preview(host.family, plan.native)
+    if plan.aur and host.package_distribution == 'arch' and not shutil.which('yay'):
+        raise RuntimeError('Selected AUR apps require an existing yay installation on this Arch-based distro.')
+    if host.family == 'fedora':
+        preview_fedora(plan.native)
     if not args.yes and input('Apply this plan? [y/N] ').strip().lower() != 'y':
         raise SystemExit('No changes made.')
     print('Preparing verified downloads…', flush=True)
-    with TemporaryDirectory(prefix='cachyosdotfiles-') as temp:
+    with TemporaryDirectory(prefix='pigeondotfiles-') as temp:
         directory = Path(temp)
         fresh = download_fresh(ROOT, directory)
         extras = download_extras(ROOT, directory, plan.assets)
@@ -135,7 +136,7 @@ def main() -> None:
             print('Installing AUR packages…', flush=True)
             run(['yay', '--aur', '-S', '--needed', '--diffmenu', '--', *plan.aur])
         print('Backing up settings and applying the desktop profile…', flush=True)
-        desktop = Desktop(host.distribution, kwin, version('kitty'), qt_dbus())
+        desktop = Desktop(host.package_distribution, kwin, version('kitty'), qt_dbus())
         backup = apply(Path.home(), profile, set(plan.native) | set(plan.flatpaks) | set(plan.aur), fresh, desktop, extras, theme_id)
     if not args.keep_login_shell:
         account = pwd.getpwuid(os.getuid())

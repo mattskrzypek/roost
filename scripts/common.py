@@ -31,6 +31,35 @@ def target(home: Path, relative: str) -> Path:
     return destination
 
 
+LEGACY_STATE = '.local/state/cachyosdotfiles'
+# Files the profile installed before the repo was renamed from cachyosdotfiles. apply() backs them up and removes them.
+LEGACY_FILES = ('.config/autostart/cachyosdotfiles-first-login.desktop', '.local/bin/cachyosdotfiles-first-login',
+                '.config/cachyosdotfiles/panel.js', '.config/cachyosdotfiles/desktop-revision')
+
+
+def migrate_state(home: Path) -> None:
+    """Move state from the cachyosdotfiles name once, keeping every backup restorable under the new path."""
+    old, new = home / LEGACY_STATE, home / '.local/state/pigeondotfiles'
+    if old.is_symlink() or not old.is_dir():
+        return
+    if not new.exists():
+        old.rename(new)
+        return
+    for item in old.iterdir():
+        destination = new / item.name
+        if item.name == 'backups' and destination.is_dir() and not item.is_symlink():
+            for backup in item.iterdir():
+                if not (destination / backup.name).exists():
+                    backup.rename(destination / backup.name)
+        elif not destination.exists():
+            item.rename(destination)
+    for leftover in (old / 'backups', old):
+        try:
+            leftover.rmdir()
+        except OSError:
+            pass
+
+
 def run(arguments: list[str]) -> None:
     subprocess.run(arguments, check=True)
 

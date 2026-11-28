@@ -4,11 +4,11 @@ import os
 from pathlib import Path
 import shutil
 import sys
-from common import require_offline, target
+from common import LEGACY_STATE, migrate_state, require_offline, target
 
 
 def restore(home: Path, backup: Path) -> None:
-    base = (home / '.local/state/cachyosdotfiles/backups').resolve()
+    base = (home / '.local/state/pigeondotfiles/backups').resolve()
     if backup.is_symlink() or backup.resolve().parent != base:
         raise ValueError(f'Expected a backup directly under {base}: {backup}')
     entries = json.loads((backup / 'manifest.json').read_text())
@@ -39,7 +39,13 @@ def main() -> None:
         raise PermissionError('Run as your normal user, without sudo.')
     if len(sys.argv) != 2:
         raise ValueError('Usage: python scripts/restore.py BACKUP_DIRECTORY. This replaces subsequent changes to managed files.')
-    restore(Path.home(), Path(sys.argv[1]).absolute())
+    home = Path.home()
+    migrate_state(home)
+    backup = Path(sys.argv[1]).absolute()
+    legacy = home / LEGACY_STATE
+    if backup.is_relative_to(legacy):  # a backup path printed before the rename
+        backup = home / '.local/state/pigeondotfiles' / backup.relative_to(legacy)
+    restore(home, backup)
 
 
 if __name__ == '__main__':

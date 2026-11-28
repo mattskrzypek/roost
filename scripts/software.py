@@ -47,8 +47,8 @@ def catalog(root: Path) -> tuple[dict[str, Category], dict[str, list[str]], dict
             'aur': string_list(contents.get('aur', [])),
         }
         categories[name] = category
-        for channel, items in category.items():
-            for key in items:
+        for channel in ('native', 'flatpak', 'aur'):
+            for key in category[channel]:
                 if key in options:
                     raise ValueError(f'Duplicate app ID {key!r}')
                 options[key] = App(name, channel, key, '')
@@ -72,7 +72,7 @@ def expand(categories: dict[str, Category], names: Sequence[str]) -> set[str]:
     invalid = set(names) - categories.keys()
     if invalid or 'core' in names:
         raise ValueError(f'Unknown or non-optional categories: {sorted(invalid or {"core"})}')
-    return {app for name in names for group in categories[name].values() for app in group}
+    return {app for name in names for channel in ('native', 'flatpak', 'aur') for app in categories[name][channel]}
 
 
 def validate(options: dict[str, App], choices: set[str]) -> set[str]:

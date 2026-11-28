@@ -1,6 +1,30 @@
 # Roost
 
-A KDE Plasma workstation installer with 20 illustrated pigeon themes, paired portrait and landscape wallpapers, matching colors for Plasma, Kitty, Fish, Starship, and Fresh, and both graphical and terminal installers.
+A reproducible KDE Plasma workstation installer with 20 illustrated pigeon themes, paired landscape and portrait wallpapers, coordinated palettes for Plasma, Kitty, Fish, Starship, and Fresh, and both graphical and terminal installers.
+
+![Animated walkthrough of the Roost graphical installer showing distro detection, device profiles, the 20-theme gallery, live application filtering, and resolved package plan review](assets/roost-installer.gif)
+
+## How it works
+
+Modifying KDE Plasma's panel layout, global shortcuts, and KWin scripts while `plasmashell` is running risks race conditions when Plasma flushes its in-memory state back to `~/.config` on logout. Roost avoids terminal setup and live-session config races by splitting package installation from desktop configuration:
+
+```mermaid
+flowchart LR
+    A["1. Bootstrap\n(gui_launcher.py)"] --> B["2. Plan & Install\n(gui.py + privileged.py)"]
+    B --> C["3. Stage Runtime\n(~/.local/state/roost/pending)"]
+    C --> D["4. Next-Login Apply\n(startplasma env hook)"]
+    D --> E["5. Panel & Report\n(autostart + rollback backup)"]
+```
+
+1. **Zero-dependency bootstrap (`scripts/gui_launcher.py`)** — Double-clicking **`Roost Installer`** runs with Python's standard library alone. On a fresh KDE install without PySide6, it requests administrator rights once (`pkexec`, or `sudo` with a graphical askpass helper) to install the distro's Qt for Python package before launching the wizard.
+2. **Cross-distro plan resolution (`scripts/plan.py`, `manifests/`)** — You choose a device profile (`pc` or `thinkpad`), one of 20 themes, and optional extras. Stable application IDs map to native packages (`pacman -Syu --needed`, `apt-get update && apt-get install`, or `dnf5 install`), user-scoped Flathub apps, and SHA-256-verified HTTPS releases (`fresh`, `JetBrainsMono Nerd Font`, `starship`).
+3. **Self-contained staging (`scripts/gui_install.py`, `scripts/pending.py`)** — One password prompt installs native packages and sets Fish as the login shell; Flatpaks install in user scope without root. Roost then atomically stages a self-contained copy of the runtime scripts, verified downloads, and selected theme under `~/.local/state/roost/pending/` and writes a silent one-shot hook at `~/.config/plasma-workspace/env/roost-apply.sh`—so moving or deleting the repo folder afterwards never breaks setup.
+4. **Pre-session apply & reversible backups (`scripts/configure.py`, `scripts/restore.py`)** — On the next login, `startplasma` sources `roost-apply.sh` *before* `plasmashell` starts. Roost snapshots every target file into `~/.local/state/roost/backups/settings-*` with SHA-256 manifests, writes the themed configs (`# BEGIN ROOST` blocks preserve unrelated lines in existing shell/Kitty configs), removes the one-shot hook, and rolls back automatically if any write fails.
+5. **First-login panel layout & GUI rollback (`roost-first-login`)** — Once `plasmashell` starts, an autostart helper applies the color scheme, picks the landscape or portrait wallpaper crop for each monitor's aspect ratio, builds the 28 px floating top panel, and posts a confirmation notification with the backup path. Reopening **`Roost Installer`** lets you queue any earlier backup for restoration (and optionally restore your previous login shell) without touching a terminal.
+
+## Themes
+
+Every theme pairs custom landscape (`16:9`) and portrait (`1080×1920`) artwork with matching color schemes across KDE Plasma, Kitty, Fish, Starship, and Fresh. Full-size wallpapers live in [assets/themes](assets/themes) and [assets/home/.local/share/izzet-pigeons](assets/home/.local/share/izzet-pigeons).
 
 ![Ten two-color pigeon themes from Ravnica](assets/themes/ravnica-gallery.png)
 
@@ -12,17 +36,12 @@ Supports **CachyOS**, **Arch Linux**, **Debian 13+**, and **Fedora** on **x86_64
 
 ## Install without a terminal
 
-Use the graphical installer directly from a running KDE Plasma desktop—for example, from a folder copied off a USB drive onto a freshly installed machine:
-
 1. Copy or clone `roost` into your home folder (avoid running directly off FAT/exFAT removable media, which strips launcher permissions).
-2. Double-click **`Roost Installer`** in Dolphin and allow Plasma to run it. On first launch, an administrator prompt installs Qt for Python (`pyside6`, `python3-pyside6.qtwidgets`, or `python3-pyside6`) if needed.
-3. Choose a device profile (`pc` or `thinkpad`), pick one of the 20 themes, filter or toggle optional applications, and review the resolved package plan.
-4. Choose **Install** and enter your password once for native packages and the Fish login shell. User-scoped Flatpaks install without root, and pinned releases are verified by SHA-256 over HTTPS.
-5. Choose **Log out now…** and sign back in. Staged settings apply before `plasmashell` starts, with a full backup of every replaced file under `~/.local/state/roost/backups/`.
+2. Double-click **`Roost Installer`** in Dolphin and allow Plasma to run it.
+3. Choose your device profile, theme, and optional applications, review the package plan, and choose **Install**.
+4. Choose **Log out now…** and sign back in to apply your desktop profile.
 
-Staging is self-contained under `~/.local/state/roost/`, so moving or deleting the checkout folder before logging back in will not interrupt setup. On Debian systems without `pkexec`, install `ksshaskpass` or `kdialog` if neither is already present so `sudo` can display a graphical password prompt. AUR packages remain disabled in the GUI because `yay` PKGBUILD diffs require terminal review.
-
-To roll back from the desktop, reopen **`Roost Installer`** and choose **Restore settings from an earlier backup** (with an option to restore your previous login shell at the same time).
+On Debian systems without `pkexec`, install `ksshaskpass` or `kdialog` if neither is already present so `sudo` can display a graphical password prompt. AUR packages remain disabled in the GUI because `yay` PKGBUILD diffs require terminal review.
 
 ## Preview or install from a terminal
 
@@ -40,7 +59,7 @@ For an interactive terminal install:
 2. Run `bash install.sh` from the project directory (or `bash install.sh --plain` for line-based prompts).
 3. Confirm your distribution, device profile, theme, and optional applications, review the package-manager prompts, and sign back into Plasma. Open Kitty with **Super+Enter** or launch **Kitty Workbench** for Fish and Fresh side by side.
 
-Izzet is the default theme. Pass `--apps none` for core tools only, `--keep-login-shell` to keep your current shell, or `--save-selection` / `--selection` to save and replay application IDs across distributions. Full-size wallpapers live in [assets/themes](assets/themes) and [assets/home/.local/share/izzet-pigeons](assets/home/.local/share/izzet-pigeons).
+Izzet is the default theme. Pass `--apps none` for core tools only, `--keep-login-shell` to keep your current shell, or `--save-selection` / `--selection` to save and replay application IDs across distributions.
 
 To restore managed settings from a terminal, sign out of Plasma and run:
 

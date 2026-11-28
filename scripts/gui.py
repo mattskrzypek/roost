@@ -349,7 +349,9 @@ class AppsPage(Page):
                     child.setToolTip(0, app.instructions)
             if not any(child.flags() & Qt.ItemFlag.ItemIsEnabled for child in children(parent)):
                 parent.setFlags(parent.flags() & ~Qt.ItemFlag.ItemIsEnabled)
-        self.note.setText(f'{skipped} AUR apps are greyed out. Install them later with yay, which shows each build '
+        noun = '1 AUR app is' if skipped == 1 else f'{skipped} AUR apps are'
+        pronoun = 'it' if skipped == 1 else 'them'
+        self.note.setText(f'{noun} greyed out. Install {pronoun} later with yay, which shows each build '
                           'file for review.' if skipped else '')
 
     def groups(self) -> Iterator[QTreeWidgetItem]:

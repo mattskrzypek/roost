@@ -192,7 +192,8 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
                 if source.name == 'coop-editor.desktop' and not has_code:
                     content = content.replace('Exec=code', f'Exec=/usr/bin/kitty "{escaped_home}/.local/share/fresh-editor/fresh"')
                 data = content.encode()
-            files[relative] = (data, 0o755 if relative.startswith('.local/bin/') else 0o644)
+            executable = relative.startswith(('.local/bin/', '.local/share/kglobalaccel/', '.local/share/applications/'))
+            files[relative] = (data, 0o755 if executable else 0o644)
     files['.local/share/fresh-editor/fresh'] = (fresh.read_bytes(), 0o755)
     files['.local/share/fresh-editor/install-receipt.toml'] = ((fresh.parent / 'install-receipt.toml').read_bytes(), 0o644)
     files['.local/share/fresh-editor/LICENSE'] = ((fresh.parent / 'LICENSE').read_bytes(), 0o644)

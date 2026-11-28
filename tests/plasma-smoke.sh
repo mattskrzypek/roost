@@ -42,6 +42,7 @@ timeout 50s dbus-run-session -- bash -eu -c '
     [[ $terminal_shortcut == *285212676* ]]
     theme_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_theme_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
     [[ $theme_shortcut == *335544397* ]]
+    [[ $(qdbus6 org.kde.kglobalaccel /component/coop_theme_desktop org.kde.kglobalaccel.Component.isActive) == true ]]
     if [[ $3 == 1 ]]; then
         multi_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_browser_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
         [[ $multi_shortcut =~ \[([0-9]+),\ ([0-9]+)\] ]]

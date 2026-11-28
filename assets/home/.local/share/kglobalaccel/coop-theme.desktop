@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Roost Theme Switcher
+Exec="@HOME@/.local/bin/roost-theme" --gui --toggle
+X-KDE-GlobalAccel-CommandShortcut=true
+StartupNotify=false

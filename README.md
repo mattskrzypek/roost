@@ -26,11 +26,12 @@ flowchart LR
 
 Every theme pairs custom landscape (`16:9`) and portrait (`1080×1920`) artwork with matching color schemes across KDE Plasma, Kitty, Rofi (`Meta+Space`), Fish, Zsh, Starship, and Fresh. Full-size wallpapers live in [assets/themes](assets/themes) and [assets/home/.local/share/izzet-pigeons](assets/home/.local/share/izzet-pigeons).
 
-Once installed, switch themes live at any time—without re-running package checks or logging out—by opening **`Roost Theme`** from your application launcher, choosing **Switch desktop theme now** in **`Roost Installer`**, or running:
+Once installed, press **`Super+Ctrl+M`** to toggle the keyboard-driven **`Roost Theme`** switcher from anywhere—without re-running package checks or logging out—or launch **`Roost Theme`** from your application menu, choose **Switch desktop theme now** in **`Roost Installer`**, or run:
 
 ```sh
-roost-theme --list
-roost-theme grixis
+roost-theme --list     # list all 20 themes and mark the active one
+roost-theme grixis     # apply a theme immediately from the terminal
+roost-theme --rofi     # fuzzy-pick a theme via Rofi dmenu
 ```
 
 ![Ten two-color pigeon themes from Ravnica](assets/themes/ravnica-gallery.png)

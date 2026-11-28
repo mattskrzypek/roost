@@ -40,6 +40,8 @@ timeout 50s dbus-run-session -- bash -eu -c '
     python -c '\''import json,pathlib,sys; state=json.loads(sys.argv[1]); ov=pathlib.Path(sys.argv[4])/ "private/overlay.json"; extra=json.loads(ov.read_text()).get("pc_panel_widgets",[]) if ov.is_file() else []; assert state["edge"]=="top" and state["height"]==28 and state["floating"],state; assert state["image"].endswith("/" + sys.argv[3] + "-pigeons/" + ("wallpaper-portrait.png" if sys.argv[2]=="pc" else "wallpaper.png")),state; assert ("org.kde.plasma.digitalclock" in state["desktopWidgets"]) == (sys.argv[2]=="pc"),state; assert "org.kde.plasma.pager" in state["widgets"],state; assert all((w in state["widgets"]) == (sys.argv[2]=="pc") for w in extra),state'\'' "$task_desktop" "$1" "$2" "$4"
     terminal_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_terminal_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
     [[ $terminal_shortcut == *285212676* ]]
+    theme_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_theme_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
+    [[ $theme_shortcut == *335544397* ]]
     if [[ $3 == 1 ]]; then
         multi_shortcut=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /component/coop_browser_desktop --method org.kde.kglobalaccel.Component.allShortcutInfos)
         [[ $multi_shortcut =~ \[([0-9]+),\ ([0-9]+)\] ]]

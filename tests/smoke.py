@@ -42,6 +42,8 @@ def check(fresh: Path, profile: str) -> None:
         assert 'Number=4' in source.read_text()
         assert 'Meta+Return' in read(home, '.config/kglobalshortcutsrc')
         assert 'coop-terminal.desktop' in read(home, '.config/kglobalshortcutsrc')
+        assert 'coop-theme.desktop' in read(home, '.config/kglobalshortcutsrc')
+        assert 'Meta+Ctrl+M' in read(home, '.config/kglobalshortcutsrc')
         assert f'/share/{theme_id}-pigeons/' in read(home, '.config/roost/panel.js')
         assert f'ColorScheme={theme.scheme}' in read(home, f'.local/share/color-schemes/{theme.scheme}.colors')
         assert f'background #{theme.background}' in read(home, '.config/kitty/izzet-pigeons.conf')

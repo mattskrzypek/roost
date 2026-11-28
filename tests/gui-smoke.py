@@ -362,6 +362,23 @@ def check_wizard(home: Path) -> None:
         assert isinstance(done_page, gui.DonePage) and done_page.logout_button.isHidden()
         assert json.loads((home / '.config/roost/theme-state.json').read_text())['theme'] == 'temur'
         assert (home / '.local/share/temur-pigeons/wallpaper.png').is_file()
+
+    import theme_switch
+    picker = theme_switch.create_gui_window(home, ROOT / 'assets')
+    picker.show()
+    filter_box = picker.findChild(gui.QLineEdit, 'themeFilter')
+    theme_grid = picker.findChild(gui.QListWidget, 'themeGrid')
+    preview_btn = picker.findChild(gui.QPushButton, 'previewButton')
+    apply_btn = picker.findChild(gui.QPushButton, 'applyCloseButton')
+    assert filter_box is not None and theme_grid is not None and preview_btn is not None and apply_btn is not None
+    filter_box.setText('grixis')
+    current_item = theme_grid.currentItem()
+    assert current_item is not None and current_item.data(gui.Qt.ItemDataRole.UserRole) == 'grixis'
+    preview_btn.click()
+    assert picker.isVisible() and theme_switch.current_theme(home) == 'grixis'
+    filter_box.setText('simic')
+    apply_btn.click()
+    assert not picker.isVisible() and theme_switch.current_theme(home) == 'simic'
     app.processEvents()
 
 

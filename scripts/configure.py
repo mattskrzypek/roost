@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SHORTCUTS = {
     'terminal': 'Meta+Return', 'launcher': 'Meta+Space', 'files': 'Meta+Shift+F',
     'browser': 'Meta+Shift+B\tMeta+Shift+Return', 'editor': 'Meta+Shift+N',
-    'lock': 'Meta+Ctrl+L', 'monitor': 'Meta+Ctrl+M', 'passwords': 'Meta+Shift+/',
-    'screenshot': 'Print', 'shortcuts': 'Meta+Ctrl+K',
+    'lock': 'Meta+Ctrl+L', 'monitor': 'Meta+Shift+M', 'theme': 'Meta+Ctrl+M',
+    'passwords': 'Meta+Shift+/', 'screenshot': 'Print', 'shortcuts': 'Meta+Ctrl+K',
 }
 
 

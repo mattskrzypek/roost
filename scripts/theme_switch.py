@@ -260,32 +260,77 @@ def switch_theme(home: Path, theme_id: str, assets_root: Path | None = None) -> 
     atomic_write(home / THEME_STATE, (json.dumps(state, indent=2) + '\n').encode(), 0o644)
 
 
-def run_gui(home: Path, assets_root: Path | None) -> int:
-    from PySide6.QtCore import QSize, Qt, QTimer
-    from PySide6.QtGui import QIcon, QImageReader, QPixmap
+def toggle_existing_instance(pid_file: Path) -> bool:
+    if not pid_file.is_file():
+        return False
+    try:
+        pid = int(pid_file.read_text().strip())
+        proc = Path(f'/proc/{pid}')
+        if proc.stat().st_uid == os.getuid() and b'theme_switch.py' in (proc / 'cmdline').read_bytes():
+            os.kill(pid, signal.SIGTERM)
+            pid_file.unlink(missing_ok=True)
+            return True
+    except (OSError, PermissionError, ValueError):
+        pass
+    pid_file.unlink(missing_ok=True)
+    return False
+
+
+def run_rofi(home: Path, assets_root: Path | None) -> int:
+    rofi = shutil.which('rofi')
+    if not rofi:
+        raise RuntimeError('rofi is not installed.')
+    active = current_theme(home)
+    lines: list[str] = []
+    keys: list[str] = []
+    active_row = 0
+    for index, (theme_id, theme) in enumerate(THEMES.items()):
+        if theme_id == active:
+            active_row = index
+        mark = '★' if theme_id == active else ' '
+        lines.append(f'{mark} {theme.faction:<10} — {theme.colors}')
+        keys.append(theme_id)
+    cmd = [rofi, '-dmenu', '-i', '-format', 'i', '-p', 'Theme', '-selected-row', str(active_row)]
+    rasi = home / '.config/coop-workstation/launcher.rasi'
+    if rasi.is_file():
+        cmd[1:1] = ['-config', str(rasi)]
+    proc = subprocess.run(cmd, input='\n'.join(lines) + '\n', text=True, capture_output=True, check=False)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return 0
+    choice = keys[int(proc.stdout.strip())]
+    switch_theme(home, choice, assets_root)
+    return 0
+
+
+def create_gui_window(home: Path, assets_root: Path | None):
+    from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+    from PySide6.QtGui import QIcon, QImageReader, QKeyEvent, QKeySequence, QPixmap, QShortcut
     from PySide6.QtWidgets import (
-        QAbstractItemView, QApplication, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+        QAbstractItemView, QApplication, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
         QMessageBox, QPushButton, QVBoxLayout, QWidget,
     )
 
-    app = QApplication(sys.argv)
-    app.setApplicationDisplayName('Roost Theme')
-    app.setDesktopFileName('roost-theme')
-
     window = QWidget()
     window.setWindowTitle('Roost Theme')
-    window.resize(880, 620)
+    window.resize(880, 640)
     layout = QVBoxLayout(window)
 
     active = current_theme(home)
     header = QLabel(
-        '<b>Choose a desktop theme.</b> Updates your wallpaper and Plasma, Kitty, Rofi, Fish, Starship, and Fresh '
-        'colors immediately—no logout required.'
+        '<b>Choose a desktop theme.</b> Type to filter, use arrow keys to browse, and press <b>Enter</b> '
+        'to apply &amp; close (or <b>Preview Live</b> to audition without closing).'
     )
     header.setWordWrap(True)
     layout.addWidget(header)
 
+    search = QLineEdit()
+    search.setObjectName('themeFilter')
+    search.setPlaceholderText('Filter by faction or colors (e.g. Grixis, Simic, Blue / Red)…')
+    search.setClearButtonEnabled(True)
+    layout.addWidget(search)
+
     grid = QListWidget()
+    grid.setObjectName('themeGrid')
     grid.setViewMode(QListWidget.ViewMode.IconMode)
     grid.setIconSize(QSize(192, 108))
     grid.setSpacing(10)
@@ -296,7 +341,8 @@ def run_gui(home: Path, assets_root: Path | None) -> int:
     layout.addWidget(grid)
 
     for index, (theme_id, theme) in enumerate(THEMES.items()):
-        item = QListWidgetItem(f'{theme.faction}\n{theme.colors}')
+        prefix = '★ ' if theme_id == active else ''
+        item = QListWidgetItem(f'{prefix}{theme.faction}\n{theme.colors}')
         item.setData(Qt.ItemDataRole.UserRole, theme_id)
         item.setSizeHint(QSize(204, 150))
         item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -306,12 +352,27 @@ def run_gui(home: Path, assets_root: Path | None) -> int:
 
     footer = QHBoxLayout()
     status = QLabel(f'Active theme: <b>{THEMES[active].name}</b>')
-    apply_button = QPushButton('Apply Theme')
+    status.setObjectName('themeStatus')
+    preview_button = QPushButton('Preview Live')
+    preview_button.setObjectName('previewButton')
+    apply_button = QPushButton('Apply && Close')
+    apply_button.setObjectName('applyCloseButton')
+    apply_button.setDefault(True)
     close_button = QPushButton('Close')
     footer.addWidget(status, stretch=1)
+    footer.addWidget(preview_button)
     footer.addWidget(apply_button)
     footer.addWidget(close_button)
     layout.addLayout(footer)
+
+    def refresh_labels(active_id: str) -> None:
+        for row in range(grid.count()):
+            item = grid.item(row)
+            assert item is not None
+            tid = item.data(Qt.ItemDataRole.UserRole)
+            theme = THEMES[tid]
+            prefix = '★ ' if tid == active_id else ''
+            item.setText(f'{prefix}{theme.faction}\n{theme.colors}')
 
     def load_thumbnails() -> None:
         for row in range(grid.count()):
@@ -331,9 +392,30 @@ def run_gui(home: Path, assets_root: Path | None) -> int:
                 item.setIcon(QIcon(QPixmap.fromImage(image)))
             QApplication.processEvents()
 
-    def apply_selected() -> None:
+    def filter_themes(text: str) -> None:
+        query = text.strip().casefold()
+        first_visible: int | None = None
+        current = grid.currentItem()
+        current_visible = False
+        for row in range(grid.count()):
+            item = grid.item(row)
+            assert item is not None
+            tid = item.data(Qt.ItemDataRole.UserRole)
+            theme = THEMES[tid]
+            haystack = f'{tid} {theme.name} {theme.colors}'.casefold()
+            matches = not query or query in haystack
+            item.setHidden(not matches)
+            if matches:
+                if first_visible is None:
+                    first_visible = row
+                if item is current:
+                    current_visible = True
+        if not current_visible and first_visible is not None:
+            grid.setCurrentRow(first_visible)
+
+    def apply_selected(close_after: bool) -> None:
         item = grid.currentItem()
-        if item is None:
+        if item is None or item.isHidden():
             return
         tid = item.data(Qt.ItemDataRole.UserRole)
         try:
@@ -341,14 +423,57 @@ def run_gui(home: Path, assets_root: Path | None) -> int:
         except (OSError, ValueError) as error:
             QMessageBox.critical(window, 'Roost Theme', str(error))
             return
+        refresh_labels(tid)
         status.setText(f'Active theme: <b>{THEMES[tid].name}</b> — applied live')
+        if close_after:
+            window.close()
 
-    apply_button.clicked.connect(apply_selected)
-    grid.itemDoubleClicked.connect(lambda _: apply_selected())
+    class KeyForwarder(QObject):
+        def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+            if event.type() == QEvent.Type.KeyPress and isinstance(event, QKeyEvent):
+                key = event.key()
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    apply_selected(close_after=True)
+                    return True
+                if watched is search and key in (
+                    Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right,
+                    Qt.Key.Key_PageUp, Qt.Key.Key_PageDown,
+                ):
+                    QApplication.sendEvent(grid, event)
+                    return True
+            return super().eventFilter(watched, event)
+
+    forwarder = KeyForwarder(window)
+    search.installEventFilter(forwarder)
+    grid.installEventFilter(forwarder)
+    search.textChanged.connect(filter_themes)
+    preview_button.clicked.connect(lambda: apply_selected(close_after=False))
+    apply_button.clicked.connect(lambda: apply_selected(close_after=True))
+    grid.itemDoubleClicked.connect(lambda _: apply_selected(close_after=True))
     close_button.clicked.connect(window.close)
+    QShortcut(QKeySequence(Qt.Key.Key_Escape), window, window.close)
     QTimer.singleShot(0, load_thumbnails)
-    window.show()
-    return app.exec()
+    search.setFocus()
+    return window
+
+
+def run_gui(home: Path, assets_root: Path | None, toggle: bool = False) -> int:
+    runtime_dir = Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp')
+    pid_file = runtime_dir / f'roost-theme-{os.getuid()}.pid'
+    if toggle and toggle_existing_instance(pid_file):
+        return 0
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication(sys.argv)
+    app.setApplicationDisplayName('Roost Theme')
+    app.setDesktopFileName('roost-theme')
+    pid_file.write_text(f'{os.getpid()}\n')
+    try:
+        window = create_gui_window(home, assets_root)
+        window.show()
+        return app.exec()
+    finally:
+        pid_file.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -356,6 +481,8 @@ def main() -> None:
     parser.add_argument('theme', nargs='?', choices=tuple(THEMES), help='Faction name to apply immediately')
     parser.add_argument('--list', action='store_true', help='List available themes and mark the active one')
     parser.add_argument('--gui', action='store_true', help='Open the graphical Roost Theme picker')
+    parser.add_argument('--toggle', action='store_true', help='Close an existing Roost Theme window if already open')
+    parser.add_argument('--rofi', action='store_true', help='Choose a theme using Rofi dmenu')
     parser.add_argument('--assets-root', type=Path, help='Optional path to Roost assets directory')
     args = parser.parse_args()
     home = Path.home()
@@ -365,8 +492,10 @@ def main() -> None:
             mark = '*' if theme_id == active else ' '
             print(f'{mark} {theme_id:<10} {theme.name:<18} ({theme.colors})')
         return
+    if args.rofi:
+        sys.exit(run_rofi(home, args.assets_root))
     if args.gui or (args.theme is None and not sys.stdin.isatty()):
-        sys.exit(run_gui(home, args.assets_root))
+        sys.exit(run_gui(home, args.assets_root, toggle=args.toggle))
     if args.theme is None:
         parser.print_help()
         return

@@ -20,7 +20,7 @@ from platforms import Host, qt_dbus, version
 import privileged
 from privileged import install_command
 from software import catalog, expand
-from upstream import download_fresh
+from upstream import download_extras, download_fresh
 
 
 def expect_error(function, *arguments) -> None:
@@ -382,6 +382,70 @@ def check_wizard(home: Path) -> None:
     app.processEvents()
 
 
+def check_upstream_bundles(room: Path, fresh: Path) -> None:
+    import hashlib
+    import io
+    import tarfile
+
+    archive_bytes = io.BytesIO()
+    with tarfile.open(fileobj=archive_bytes, mode='w:gz') as tar:
+        tool = b'#!/bin/sh\nif [ "$1" = "--version" ]; then echo "SampleTool 1.2.3"; exit 0; fi\ncat "$(dirname "$0")/bundle/plugin.js"\n'
+        info = tarfile.TarInfo('SampleCLI')
+        info.size = len(tool)
+        info.mode = 0o755
+        tar.addfile(info, io.BytesIO(tool))
+        plugin = b'loaded-bundle-ok\n'
+        pinfo = tarfile.TarInfo('Sample.bundle/plugin.js')
+        pinfo.size = len(plugin)
+        pinfo.mode = 0o644
+        tar.addfile(pinfo, io.BytesIO(plugin))
+    raw_tar = archive_bytes.getvalue()
+    sha = hashlib.sha256(raw_tar).hexdigest()
+
+    fake_root = room / 'fake-root'
+    (fake_root / 'manifests').mkdir(parents=True)
+    (fake_root / 'manifests/upstream.json').write_text(json.dumps({
+        'sample-cli': {
+            'url': 'https://github.com/example/sample/releases/download/v1.2.3/sample.tar.gz',
+            'sha256': sha,
+            'members': {'SampleCLI': '.local/share/sample-cli/sample'},
+            'prefixes': {'Sample.bundle/': '.local/share/sample-cli/bundle/'},
+            'wrappers': {'.local/bin/sample': '.local/share/sample-cli/sample'},
+            'verify': ['.local/share/sample-cli/sample', '--version', 'SampleTool 1.2.3'],
+        }
+    }))
+    downloads = room / 'bundle-downloads'
+    downloads.mkdir()
+    for name in ('fresh', 'install-receipt.toml', 'LICENSE'):
+        shutil.copy2(fresh.parent / name, downloads / name)
+
+    def fake_download(_url: str, _checksum: str, dest: Path) -> None:
+        dest.write_bytes(raw_tar)
+
+    with patch('upstream.check_download', side_effect=fake_download):
+        extras = download_extras(fake_root, downloads, ['sample-cli'])
+    assert '.local/bin/sample' in extras and '.local/share/sample-cli/bundle/plugin.js' in extras
+
+    home = room / 'bundle-home'
+    (home / '.config').mkdir(parents=True)
+    desktop = Desktop('cachyos', version('kwin_wayland'), version('kitty'), qt_dbus())
+    request: Request = {
+        'distro': 'cachyos', 'profile': 'thinkpad', 'theme': 'izzet', 'apps': ['kitty'],
+        'login_shell': None,
+        'extras': {rel: path.relative_to(downloads).as_posix() for rel, path in extras.items()},
+        'desktop': {'kwin': list(desktop.kwin), 'kitty': list(desktop.kitty), 'qdbus': desktop.qdbus},
+    }
+    stage(home, request, downloads, ROOT)
+    outcome = staged_apply(home)
+    assert outcome['ok']
+    out = subprocess.check_output([str(home / '.local/bin/sample')], text=True, env={**os.environ, 'HOME': str(home)})
+    assert out == 'loaded-bundle-ok\n'
+    from restore import restore
+    restore(home, Path(str(outcome['backup'])))
+    assert not (home / '.local/bin/sample').exists()
+    assert not (home / '.local/share/sample-cli').exists()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fresh', type=Path)
@@ -393,7 +457,9 @@ def main() -> None:
         check_hook_is_silent(Path(room))
         check_original_shell(Path(room))
     with TemporaryDirectory(prefix='roost-fresh-') as room:
-        check_pending(args.fresh if args.fresh else download_fresh(ROOT, Path(room)))
+        fresh_bin = args.fresh if args.fresh else download_fresh(ROOT, Path(room))
+        check_pending(fresh_bin)
+        check_upstream_bundles(Path(room), fresh_bin)
     with TemporaryDirectory(prefix='roost-launcher-') as room:
         check_launcher(Path(room))
     with TemporaryDirectory(prefix='roost-wizard-') as room:

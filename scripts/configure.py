@@ -210,7 +210,8 @@ def prepare(home: Path, profile: str, apps: set[str], fresh: Path, desktop: Desk
     }, indent=2) + '\n'
     files['.config/roost/theme-state.json'] = (theme_state.encode(), 0o644)
     for relative, path in extras.items():
-        files[relative] = (path.read_bytes(), 0o755 if relative.startswith('.local/bin/') else 0o644)
+        executable = relative.startswith('.local/bin/') or bool(path.stat().st_mode & 0o111)
+        files[relative] = (path.read_bytes(), 0o755 if executable else 0o644)
     revision = hashlib.sha256(files['.config/roost/panel.js'][0])
     for name in ('wallpaper.png', 'wallpaper-portrait.png'):
         revision.update(files[wallpaper_dir + name][0])

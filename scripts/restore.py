@@ -59,6 +59,14 @@ def restore(home: Path, backup: Path) -> None:
             shutil.copy2(saved, path)
         elif path.exists():
             path.unlink()
+            parent = path.parent
+            stop = {home, home / '.local/share', home / '.config', home / '.local/bin'}
+            while parent not in stop and parent.is_relative_to(home):
+                try:
+                    parent.rmdir()
+                except OSError:
+                    break
+                parent = parent.parent
     cleanup_switched_themes(home, {path for path, _, existed in paths if existed})
     print(f'Restored {len(paths)} managed paths from {backup}')
 

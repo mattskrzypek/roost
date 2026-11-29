@@ -35,19 +35,40 @@ def check_download(url: str, checksum: str, archive: Path) -> None:
         raise ValueError(f'Upstream release SHA-256 mismatch for {url}')
 
 
-def extract_members(archive: Path, members: dict[str, str], directory: Path) -> dict[str, Path]:
+def extract_members(
+    archive: Path,
+    members: dict[str, str],
+    directory: Path,
+    prefixes: dict[str, str] | None = None,
+) -> dict[str, Path]:
     result: dict[str, Path] = {}
     with tarfile.open(archive, 'r:*') as bundle:
-        for name, destination in members.items():
+        expanded = dict(members)
+        if prefixes:
+            for item in bundle.getmembers():
+                if not item.isfile():
+                    continue
+                if item.name.startswith('/') or '..' in Path(item.name).parts:
+                    raise ValueError(f'Unsafe member path inside {archive.name}: {item.name}')
+                for archive_prefix, dest_prefix in prefixes.items():
+                    if item.name.startswith(archive_prefix):
+                        suffix = item.name.removeprefix(archive_prefix)
+                        if suffix:
+                            expanded[item.name] = dest_prefix.rstrip('/') + '/' + suffix
+        for name, destination in expanded.items():
+            if destination.startswith('/') or '..' in Path(destination).parts:
+                raise ValueError(f'Unsafe destination path: {destination}')
             member = bundle.getmember(name)
             if not member.isfile():
                 raise ValueError(f'Expected a regular file inside {archive.name}: {name}')
             source = bundle.extractfile(member)
             if source is None:
                 raise ValueError(f'Cannot read {archive.name} member {name}')
-            staged = directory / Path(name).name
+            staged = directory / 'files' / destination if '/' in destination else directory / destination
+            staged.parent.mkdir(parents=True, exist_ok=True)
             with source, staged.open('xb') as output:
                 shutil.copyfileobj(source, output)
+            staged.chmod(0o755 if (member.mode & 0o111) else 0o644)
             result[destination] = staged
     return result
 
@@ -69,20 +90,58 @@ def download_fresh(root: Path, directory: Path) -> Path:
     return binary
 
 
+def load_upstream_metadata(root: Path) -> dict[str, dict[str, object]]:
+    metadata: dict[str, dict[str, object]] = json.loads((root / 'manifests/upstream.json').read_text())
+    private_upstream = root / 'private/manifests/upstream.json'
+    if private_upstream.is_file():
+        extra = json.loads(private_upstream.read_text())
+        if not isinstance(extra, dict):
+            raise ValueError('Expected an object in private/manifests/upstream.json')
+        metadata.update(extra)
+    return metadata
+
+
 def download_extras(root: Path, directory: Path, assets: list[str]) -> dict[str, Path]:
-    metadata = json.loads((root / 'manifests/upstream.json').read_text())
+    metadata = load_upstream_metadata(root)
     font_files = [f'JetBrainsMonoNerdFont{family}-{style}.ttf'
                   for family in ('', 'Mono') for style in ('Regular', 'Bold', 'Italic', 'BoldItalic')]
-    recipes = {
+    default_recipes: dict[str, dict[str, str]] = {
         'starship': {'starship': '.local/bin/starship'},
         'nerd-font': {name: f'.local/share/fonts/izzet-pigeons/{name}' for name in [*font_files, 'OFL.txt']},
     }
     extras: dict[str, Path] = {}
     for asset in sorted(set(assets) - {'fresh'}):
         manifest = metadata[asset]
+        url, sha256 = manifest.get('url'), manifest.get('sha256')
+        if not isinstance(url, str) or not isinstance(sha256, str):
+            raise ValueError(f'Invalid upstream manifest for {asset}')
+        raw_members = manifest.get('members')
+        members = dict(raw_members) if isinstance(raw_members, dict) else default_recipes[asset]
+        raw_prefixes = manifest.get('prefixes')
+        prefixes = dict(raw_prefixes) if isinstance(raw_prefixes, dict) else None
         stage = directory / asset
         stage.mkdir()
         archive = stage / 'release.tar'
-        check_download(manifest['url'], manifest['sha256'], archive)
-        extras.update(extract_members(archive, recipes[asset], stage))
+        check_download(url, sha256, archive)
+        extracted = extract_members(archive, members, stage, prefixes=prefixes)
+        raw_wrappers = manifest.get('wrappers')
+        if isinstance(raw_wrappers, dict):
+            for wrapper_dest, target_rel in raw_wrappers.items():
+                if not isinstance(wrapper_dest, str) or not isinstance(target_rel, str):
+                    raise ValueError(f'Invalid wrapper mapping in {asset}')
+                if target_rel.startswith('/') or '..' in Path(target_rel).parts or '"' in target_rel or '$' in target_rel:
+                    raise ValueError(f'Unsafe wrapper target in {asset}: {target_rel!r}')
+                wrapper_path = stage / 'files' / wrapper_dest
+                wrapper_path.parent.mkdir(parents=True, exist_ok=True)
+                wrapper_path.write_text(f'#!/bin/sh\nexec "$HOME/{target_rel}" "$@"\n')
+                wrapper_path.chmod(0o755)
+                extracted[wrapper_dest] = wrapper_path
+        verify = manifest.get('verify')
+        if isinstance(verify, list) and len(verify) == 3 and all(isinstance(part, str) for part in verify):
+            binary_rel, flag, expected = verify
+            binary_path = extracted[binary_rel]
+            actual = subprocess.check_output([str(binary_path), flag], text=True).strip()
+            if actual != expected:
+                raise ValueError(f'{asset} binary reported {actual!r}, expected {expected!r}')
+        extras.update(extracted)
     return extras
